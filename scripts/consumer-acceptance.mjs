@@ -12,7 +12,7 @@ if (supplied.length > 1) throw new Error("usage: node scripts/consumer-acceptanc
 const packed = supplied[0] === undefined ? join(temporary, "packed") : resolve(supplied[0]);
 const candidate = supplied[0] === undefined ? await pack(packed) : await readCandidate(packed);
 const directory = join(temporary, "installed");
-const effect = process.env.CONSUMER_EFFECT ?? "4.0.0";
+const effect = process.env.CONSUMER_EFFECT ?? "4.2.0";
 const typescript = process.env.CONSUMER_TYPESCRIPT ?? "5.9.3";
 const nodeTypes = process.env.CONSUMER_NODE_TYPES ?? "24.3.0";
 const bunPlatform = process.env.CONSUMER_BUN_PLATFORM === "true";

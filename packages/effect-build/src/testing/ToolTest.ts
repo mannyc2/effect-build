@@ -29,9 +29,11 @@ const bytes = (output: HandleOptions["stdout"]): Stream.Stream<Uint8Array, Platf
 export const handle = (options?: HandleOptions): ChildProcessSpawner.ChildProcessHandle => {
   const stdout = bytes(options?.stdout);
   const stderr = bytes(options?.stderr);
+  const exitCode = options?.exitCode ?? Effect.succeed(ChildProcessSpawner.ExitCode(0));
   return ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(options?.pid ?? 1),
-    exitCode: options?.exitCode ?? Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+    exitCode,
+    exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited" as const, code })),
     isRunning: Effect.succeed(false),
     kill: options?.kill ?? (() => Effect.void),
     stdin: options?.stdin ?? Sink.drain,

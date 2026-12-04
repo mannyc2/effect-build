@@ -2,11 +2,12 @@ import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import { Deno } from "effect-build-deno";
 import { ToolTest } from "effect-build/testing";
+import type { CommandLine } from "effect/process";
 
 it.effect("Deno preserves native target, script ordering and Windows basename", () =>
   Effect.gen(function*() {
     const path = yield* Path.Path.pipe(Effect.provideContext(yield* Layer.build(Path.layer)));
-    const commands: Array<ReadonlyArray<string>> = [];
+    const commands: Array<ReadonlyArray<CommandLine.Word>> = [];
     const spawner = ToolTest.layer((command) =>
       Effect.sync(() => {
         assert.strictEqual(command._tag, "StandardCommand");

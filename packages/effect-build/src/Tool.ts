@@ -177,6 +177,7 @@ const makeTool = (
     return ChildProcessSpawner.makeHandle({
       pid: handle.pid,
       exitCode: Effect.mapError(handle.exitCode, scrub),
+      exitStatus: Effect.mapError(handle.exitStatus, scrub),
       isRunning: Effect.mapError(handle.isRunning, scrub),
       kill: (options) => Effect.mapError(handle.kill(options), scrub),
       stdin: Sink.mapError(handle.stdin, scrub),

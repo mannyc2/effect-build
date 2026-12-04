@@ -46,7 +46,7 @@ const makeFake = (handle: ChildProcessSpawner.ChildProcessHandle) =>
 const fileInfo = (type: FileSystem.File.Type, mode: number): FileSystem.File.Info => ({
   type,
   mode,
-  dev: 0,
+  dev: 0n,
   size: ByteSize.bytes(0),
   mtime: Option.none(),
   atime: Option.none(),
@@ -631,6 +631,7 @@ it.effect("sanitizes every native handle failure, including Deno syscall and rer
     const native = ChildProcessSpawner.makeHandle({
       pid: ChildProcessSpawner.ProcessId(1),
       exitCode: failed,
+      exitStatus: failed,
       isRunning: failed,
       kill: () => failed,
       stdin: Sink.fail(bad),
@@ -645,6 +646,7 @@ it.effect("sanitizes every native handle failure, including Deno syscall and rer
     const handle = yield* tool.session(command);
     const failures = yield* Effect.all([
       handle.exitCode.pipe(Effect.flip),
+      handle.exitStatus.pipe(Effect.flip),
       handle.isRunning.pipe(Effect.flip),
       handle.kill().pipe(Effect.flip),
       Stream.empty.pipe(Stream.run(handle.stdin), Effect.flip),

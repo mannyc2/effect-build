@@ -4,11 +4,12 @@ import { ByteSize, ConfigProvider, Effect, FileSystem, Layer, Option, Path, Reda
 import { Codesign, Notarytool, Stapler } from "effect-build-apple";
 import { ToolTest } from "effect-build/testing";
 import { ChildProcessSpawner } from "effect/process";
+import type { CommandLine } from "effect/process";
 
 it.effect("codesign signs paths in place and leaves verification explicit", () =>
   Effect.gen(function*() {
     const path = yield* Path.Path.pipe(Effect.provideContext(yield* Layer.build(NodePath.layer)));
-    const commands: Array<ReadonlyArray<string>> = [];
+    const commands: Array<ReadonlyArray<CommandLine.Word>> = [];
     const codesign = yield* Codesign.make({ executable: "codesign" }).pipe(
       Effect.provideContext(
         yield* Layer.build(Layer.mergeAll(
@@ -207,7 +208,7 @@ it.effect("notarytool log preserves JSON issues with the native log arguments", 
 it.effect("stapler keeps in-place mutation and ticket validation separate", () =>
   Effect.gen(function*() {
     const path = yield* Path.Path.pipe(Effect.provideContext(yield* Layer.build(NodePath.layer)));
-    const commands: Array<ReadonlyArray<string>> = [];
+    const commands: Array<ReadonlyArray<CommandLine.Word>> = [];
     const stapler = yield* Stapler.make({ executable: "stapler" }).pipe(
       Effect.provideContext(
         yield* Layer.build(Layer.mergeAll(
@@ -231,7 +232,7 @@ it.effect("stapler keeps in-place mutation and ticket validation separate", () =
 
 it.effect("xcrun-run tools are still named for the tool in their failures", () =>
   Effect.gen(function*() {
-    const commands: Array<ReadonlyArray<string>> = [];
+    const commands: Array<ReadonlyArray<CommandLine.Word>> = [];
     const stapler = yield* Stapler.make().pipe(
       Effect.provideContext(
         yield* Layer.build(Layer.mergeAll(
@@ -249,7 +250,7 @@ it.effect("xcrun-run tools are still named for the tool in their failures", () =
               Effect.succeed({
                 type: "File",
                 mode: 0o755,
-                dev: 0,
+                dev: 0n,
                 size: ByteSize.bytes(0),
                 mtime: Option.none(),
                 atime: Option.none(),

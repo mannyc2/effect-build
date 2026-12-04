@@ -16,7 +16,7 @@ export const lastCommand = (command: ChildProcess.Command): ChildProcess.Standar
 /** Only the last stage's descriptors are exposed by a native pipeline handle. */
 export const commandOutputFds = (command: ChildProcess.Command): ReadonlyArray<number> =>
   Object.entries(lastCommand(command).options.additionalFds ?? {})
-    .filter(([, config]) => config.type === "output")
+    .filter(([, config]) => typeof config !== "number" && config.type === "output")
     .map(([key]) => Number(key.slice(2)));
 
 const escapeRegExp = (value: string) => value.replace(/[$()*+.?[\\\]^{|}]/gu, "\\$&");
