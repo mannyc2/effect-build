@@ -1,4 +1,4 @@
-import { Effect, ErrorReporter, Schema } from "effect";
+import { Effect, ErrorReporter, Match, Schema } from "effect";
 
 export class InvalidPath extends Schema.TaggedError<InvalidPath>()("InvalidPath", {
   detail: Schema.String,
@@ -25,12 +25,12 @@ export class LayoutError extends Schema.TaggedError<LayoutError>()("LayoutError"
     return { path: this.path, reason: this.reason._tag };
   }
   override get message(): string {
-    switch (this.reason._tag) {
-      case "InvalidPath":
-        return `Invalid portable path ${this.path}: ${this.reason.detail}`;
-      case "Collision":
-        return `Portable path ${this.path} collides with ${this.reason.previous}`;
-    }
+    return Match.value(this.reason).pipe(
+      Match.tagsExhaustive({
+        InvalidPath: (reason) => `Invalid portable path ${this.path}: ${reason.detail}`,
+        Collision: (reason) => `Portable path ${this.path} collides with ${reason.previous}`,
+      }),
+    );
   }
 }
 

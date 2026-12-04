@@ -1,4 +1,15 @@
-import { ByteSize, Duration, Effect, Option, PlatformError, Predicate, Redacted } from "effect";
+import {
+  absurd,
+  ByteSize,
+  Duration,
+  Effect,
+  Match,
+  Option,
+  PlatformError,
+  Predicate,
+  Redacted,
+  RegExp as EffectRegExp,
+} from "effect";
 import type { ChildProcess } from "effect/process";
 
 export const resolveByteBound = Effect.fnUntraced(function*(input: ByteSize.Input, name: string) {
@@ -20,15 +31,28 @@ export const resolveDuration = Effect.fnUntraced(function*(input: Duration.Input
 });
 
 const leaves = (command: ChildProcess.Command): ReadonlyArray<ChildProcess.StandardCommand> =>
-  command._tag === "PipedCommand" ? [...leaves(command.left), ...leaves(command.right)] : [command];
+  Match.value(command).pipe(
+    Match.tagsExhaustive({
+      PipedCommand: (piped) => [...leaves(piped.left), ...leaves(piped.right)],
+      StandardCommand: (leaf) => [leaf],
+    }),
+  );
 
-export const lastCommand = (command: ChildProcess.Command): ChildProcess.StandardCommand =>
-  command._tag === "PipedCommand" ? lastCommand(command.right) : command;
+export const lastCommand = (command: ChildProcess.Command): ChildProcess.StandardCommand => {
+  switch (command._tag) {
+    case "PipedCommand":
+      return lastCommand(command.right);
+    case "StandardCommand":
+      return command;
+    default:
+      return absurd(command);
+  }
+};
 
 /** Only the last stage's descriptors are exposed by a native pipeline handle. */
 export const commandOutputFds = (command: ChildProcess.Command): ReadonlyArray<number> =>
   Object.entries(lastCommand(command).options.additionalFds ?? {})
-    .filter(([, config]) => typeof config !== "number" && config.type === "output")
+    .filter(([, config]) => !Predicate.isNumber(config) && config.type === "output")
     .map(([key]) => Number(key.slice(2)));
 
 /** Collects every `Redacted` argument and environment value across all command leaves, plus caller redactions. */
@@ -51,10 +75,8 @@ export const collectRedacted = (options: {
   return collected;
 };
 
-const escapeRegExp = (value: string) => value.replace(/[$()*+.?[\\\]^{|}]/gu, "\\$&");
-
 const unwrapWord = (value: string | Redacted.Redacted<string> | undefined): string | undefined => {
-  if (typeof value === "string") return value;
+  if (Predicate.isString(value)) return value;
   if (Redacted.isRedacted(value)) return Redacted.value(value);
   return undefined;
 };
@@ -72,7 +94,7 @@ export const sanitize = (command: ChildProcess.Command) => {
     .sort((left, right) => right.length - left.length);
   // Whole tokens only: a short argument such as `in` must not rewrite the `bin` of an executable path.
   const tokens = values.map((value) =>
-    new RegExp(`(^|[\\s"'\`=,(\\[])${escapeRegExp(value)}(?=$|[\\s"'\`,:;)\\]])`, "gu")
+    new RegExp(`(^|[\\s"'\`=,(\\[])${EffectRegExp.escape(value)}(?=$|[\\s"'\`,:;)\\]])`, "gu")
   );
   const scrub = (message: string): string =>
     tokens.reduce((text, token) => text.replace(token, "$1<redacted>"), message);

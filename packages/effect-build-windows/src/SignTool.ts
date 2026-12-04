@@ -1,5 +1,5 @@
 import type { Config, Redacted } from "effect";
-import { Config as C, Context, Effect, Layer, Path, Sink } from "effect";
+import { Config as C, Context, Effect, Layer, Match, Path, Sink } from "effect";
 import type * as Environment from "effect-build/Environment";
 import * as Tool from "effect-build/Tool";
 import { ChildProcess } from "effect/process";
@@ -43,32 +43,30 @@ export type VerifyInput = Common;
 const credentials = (credential: Credential): {
   readonly args: ReadonlyArray<CommandLine.Word>;
   readonly env?: Environment.Variables | undefined;
-} => {
-  switch (credential._tag) {
-    case "Pfx":
-      return {
+} =>
+  Match.value(credential).pipe(
+    Match.tagsExhaustive({
+      Pfx: (pfx) => ({
         args: [
           "/f",
-          credential.file,
-          ...(credential.password === undefined ? [] : ["/p", credential.password]),
+          pfx.file,
+          ...(pfx.password === undefined ? [] : ["/p", pfx.password]),
         ],
-      };
-    case "Store":
-      return {
+      }),
+      Store: (store) => ({
         args: [
-          ...(credential.machine === true ? ["/sm"] : []),
-          ...(credential.name === undefined ? [] : ["/s", credential.name]),
+          ...(store.machine === true ? ["/sm"] : []),
+          ...(store.name === undefined ? [] : ["/s", store.name]),
           "/sha1",
-          credential.thumbprint,
+          store.thumbprint,
         ],
-      };
-    case "TrustedSigning":
-      return {
-        args: ["/dlib", credential.library, "/dmdf", credential.metadata],
-        env: credential.env,
-      };
-  }
-};
+      }),
+      TrustedSigning: (trusted) => ({
+        args: ["/dlib", trusted.library, "/dmdf", trusted.metadata],
+        env: trusted.env,
+      }),
+    }),
+  );
 
 export interface Options {
   readonly executable?: string | undefined;

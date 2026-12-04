@@ -2,15 +2,39 @@ import { hashDirectory } from "alchemy/Command/Memo";
 import type { MemoOptions } from "alchemy/Command/Memo";
 import type { ScopedPlanStatusSession } from "alchemy/Report";
 import { initialCwd } from "alchemy/Util/Node";
-import { sha256Object } from "alchemy/Util/sha256";
-import { ByteSize, Context, Effect, FileSystem, Path, Redacted } from "effect";
+import { Array, ByteSize, Context, Effect, FileSystem, Order, Path, Predicate, Redacted, Schema } from "effect";
 import type { Duration } from "effect";
 import * as Digest from "effect-build/Digest";
 import type * as Environment from "effect-build/Environment";
 import type * as Tool from "effect-build/Tool";
+import { Digest as CryptoDigest } from "effect/crypto";
 import { ChildProcessSpawner } from "effect/process";
 import { toProviderError } from "../Errors.js";
 import type { EffectBuildError } from "../Errors.js";
+
+const canonicalize = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (Predicate.isObject(value)) {
+    const sortedEntries = Array.sort(
+      Object.entries(value),
+      Order.mapInput(Order.String, ([key]: readonly [string, unknown]) => key),
+    );
+    return Object.fromEntries(
+      sortedEntries
+        .filter(([, entryValue]) => entryValue !== undefined)
+        .map(([key, entryValue]) => [key, canonicalize(entryValue)]),
+    );
+  }
+  return value;
+};
+
+const UnknownJsonString = Schema.fromJsonString(Schema.Unknown);
+
+export const hashCanonical = Effect.fn("EffectBuild.hashCanonical")(function*(value: unknown) {
+  const cryptoDigest = yield* CryptoDigest.Digest;
+  const json = yield* Schema.encodeEffect(UnknownJsonString)(canonicalize(value)).pipe(Effect.orDie);
+  return yield* cryptoDigest.digestHex(CryptoDigest.sha256, new TextEncoder().encode(json));
+});
 
 /** Common output attributes persisted for single-file build artifacts. */
 export interface BuildArtifactAttrs {
@@ -120,7 +144,7 @@ export const computeInputHash = Effect.fn("EffectBuild.computeInputHash")(functi
     cwd: options.cwd,
     ...(memo === undefined ? {} : { memo }),
   }).pipe(Effect.mapError(toProviderError({ resource: options.resource, step: "hash" })));
-  return yield* sha256Object({ files, fingerprint: options.fingerprint });
+  return yield* hashCanonical({ files, fingerprint: options.fingerprint });
 });
 
 /** Inspects a produced single-file artifact using bounded streaming SHA-256 hashing. */
@@ -160,7 +184,7 @@ export const inspectDirectoryArtifact = Effect.fn("EffectBuild.inspectDirectoryA
     Effect.mapError(toProviderError({ resource: options.resource, step: "inspect" })),
   );
   const files: Array<BuildDirectoryFile> = [];
-  for (const entry of [...entries].sort((left, right) => left.localeCompare(right))) {
+  for (const entry of Array.sort(entries, Order.String)) {
     const fullPath = path.join(options.outdir, entry);
     const info = yield* fs.stat(fullPath).pipe(
       Effect.mapError(toProviderError({ resource: options.resource, step: "inspect" })),
@@ -176,7 +200,7 @@ export const inspectDirectoryArtifact = Effect.fn("EffectBuild.inspectDirectoryA
       size: Number(ByteSize.toBigInt(info.size)),
     });
   }
-  const outputHash = yield* sha256Object(files.map((file) => `${file.filename}:${file.sha256}`));
+  const outputHash = yield* hashCanonical(files.map((file) => `${file.filename}:${file.sha256}`));
   return {
     outdir: toRelativePath({ path, absolutePath: options.outdir }),
     files,

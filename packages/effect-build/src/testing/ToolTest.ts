@@ -1,6 +1,6 @@
 // effect-build/testing: the transport seam. Thin defaults over the platform's
 // own ChildProcessSpawner.make and makeHandle; no scripted-step language.
-import { Effect, Layer, Sink, Stream } from "effect";
+import { Effect, Layer, Predicate, Sink, Stream } from "effect";
 import type { PlatformError } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import type { ChildProcess } from "effect/process";
@@ -24,7 +24,7 @@ export interface HandleOptions {
 
 /** A ChildProcessHandle with the given streams and defaults for the rest. */
 const bytes = (output: HandleOptions["stdout"]): Stream.Stream<Uint8Array, PlatformError.PlatformError> =>
-  typeof output === "string" ? Stream.succeed(new TextEncoder().encode(output)) : output ?? Stream.empty;
+  Predicate.isString(output) ? Stream.succeed(new TextEncoder().encode(output)) : output ?? Stream.empty;
 
 export const handle = (options?: HandleOptions): ChildProcessSpawner.ChildProcessHandle => {
   const stdout = bytes(options?.stdout);

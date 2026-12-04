@@ -3,7 +3,7 @@ import {
   sha384 as incrementalSha384,
   sha512 as incrementalSha512,
 } from "@noble/hashes/sha2.js";
-import { Effect, ErrorReporter, FileSystem, Predicate, Schema } from "effect";
+import { ByteSize, Effect, ErrorReporter, FileSystem, Match, Predicate, Schema, Stream } from "effect";
 import { Digest as CryptoDigest } from "effect/crypto";
 import { Base64, Hex } from "effect/encoding";
 import { dual } from "effect/Function";
@@ -53,47 +53,48 @@ export class DigestError extends Schema.TaggedError<DigestError>()("DigestError"
     return { path: this.path, reason: this.reason._tag };
   }
   override get message(): string {
-    switch (this.reason._tag) {
-      case "Read":
-        return `Reading ${this.path} for digest failed`;
-      case "Mismatch":
-        return `Digest mismatch for ${this.path}: ${this.reason.message}`;
-    }
+    return Match.value(this.reason).pipe(
+      Match.tagsExhaustive({
+        Read: () => `Reading ${this.path} for digest failed`,
+        Mismatch: (reason) => `Digest mismatch for ${this.path}: ${reason.message}`,
+      }),
+    );
   }
 }
 
-const createIncremental = (algorithm: CryptoDigest.Algorithm) => {
-  switch (algorithm.name) {
-    case "SHA-256":
-      return Effect.succeed(incrementalSha256.create());
-    case "SHA-384":
-      return Effect.succeed(incrementalSha384.create());
-    case "SHA-512":
-      return Effect.succeed(incrementalSha512.create());
-    case "MD5":
-    case "SHA-1":
-      return Effect.die(new RangeError(`Unsupported streaming digest algorithm: ${algorithm.name}`));
-  }
-};
+const createIncremental = (algorithm: CryptoDigest.Algorithm) =>
+  Match.value(algorithm.name).pipe(
+    Match.when("SHA-256", () => Effect.succeed(incrementalSha256.create())),
+    Match.when("SHA-384", () => Effect.succeed(incrementalSha384.create())),
+    Match.when("SHA-512", () => Effect.succeed(incrementalSha512.create())),
+    Match.whenOr(
+      "MD5",
+      "SHA-1",
+      (name) => Effect.die(new RangeError(`Unsupported streaming digest algorithm: ${name}`)),
+    ),
+    Match.exhaustive,
+  );
+
+const STREAM_CHUNK_BYTES = Number(ByteSize.toBigInt(ByteSize.kibibytes(64)));
 
 /**
- * Streams bounded 64 KiB chunks of `path` through an incremental SHA-2 hasher aligned with
- * `effect/crypto/Digest` (`CryptoDigest.sha256`, `CryptoDigest.sha384`, `CryptoDigest.sha512`).
+ * Streams bounded 64 KiB chunks of `path` via `FileSystem.stream` + `Stream.runForEach` through an
+ * incremental SHA-2 hasher aligned with `effect/crypto/Digest.Algorithm` (`effect/crypto/Digest` is
+ * single-shot WebCrypto only, so incremental hashing avoids buffering large artifacts in memory).
  */
 export const file = Effect.fn("Digest.file")(
   function*(path: string, algorithm: CryptoDigest.Algorithm) {
     const hash = yield* createIncremental(algorithm);
     const fs = yield* FileSystem.FileSystem;
-    const buffer = new Uint8Array(64 * 1024);
-    const handle = yield* fs.open(path);
-    let length = yield* handle.read(buffer);
-    while (length !== 0) {
-      hash.update(buffer.subarray(0, length));
-      length = yield* handle.read(buffer);
-    }
+    yield* fs.stream(path, { chunkSize: STREAM_CHUNK_BYTES }).pipe(
+      Stream.runForEach((chunk) =>
+        Effect.sync(() => {
+          hash.update(chunk);
+        })
+      ),
+    );
     return hash.digest();
   },
-  Effect.scoped,
   (effect, path) => effect.pipe(Effect.mapError((cause) => DigestError.make({ path, reason: Read.make({ cause }) }))),
 );
 

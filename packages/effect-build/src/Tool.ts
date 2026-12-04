@@ -7,6 +7,7 @@ import {
   ErrorReporter,
   Fiber,
   FileSystem,
+  Match,
   Option,
   Path,
   Redactable,
@@ -99,14 +100,11 @@ export class ToolError extends Schema.TaggedError<ToolError>()("ToolError", {
 }) implements Redactable.Redactable {
   override readonly [ErrorReporter.severity] = "Error" as const;
   override get [ErrorReporter.attributes](): Readonly<Record<string, unknown>> {
-    switch (this.reason._tag) {
-      case "Exit":
-        return { tool: this.tool, reason: this.reason._tag, exitCode: this.reason.code };
-      case "TimedOut":
-        return { tool: this.tool, reason: this.reason._tag, timeout: this.reason.timeout };
-      default:
-        return { tool: this.tool, reason: this.reason._tag };
-    }
+    return Match.value(this.reason).pipe(
+      Match.tag("Exit", (reason) => ({ tool: this.tool, reason: reason._tag, exitCode: reason.code })),
+      Match.tag("TimedOut", (reason) => ({ tool: this.tool, reason: reason._tag, timeout: reason.timeout })),
+      Match.orElse((reason) => ({ tool: this.tool, reason: reason._tag })),
+    );
   }
   [Redactable.symbolRedactable](_context: Context.Context<never>): unknown {
     return { _tag: this._tag, tool: this.tool, reason: this.reason._tag, message: this.message };
@@ -509,20 +507,17 @@ const makeTool = (
 };
 
 // Raw probe output and stderr can be arbitrary, so warnings name only the failure kind and a version number.
-const probeFailure = (error: ToolError): string => {
-  switch (error.reason._tag) {
-    case "TimedOut":
-      return `timed out after ${error.reason.timeout}`;
-    case "Exit":
-      return `exited with code ${error.reason.code}`;
-    case "NotFound":
-    case "Process":
-      return "could not run";
-    case "Output":
-    case "Limit":
-      return "printed unreadable output";
-  }
-};
+const probeFailure = (error: ToolError): string =>
+  Match.value(error.reason).pipe(
+    Match.tagsExhaustive({
+      TimedOut: (reason) => `timed out after ${reason.timeout}`,
+      Exit: (reason) => `exited with code ${reason.code}`,
+      NotFound: () => "could not run",
+      Process: () => "could not run",
+      Output: () => "printed unreadable output",
+      Limit: () => "printed unreadable output",
+    }),
+  );
 
 const probeVersion = Effect.fnUntraced(function*(tool: Tool, version: VersionProbe) {
   const parsedRange = SemVerRange.fromInput(version.range);

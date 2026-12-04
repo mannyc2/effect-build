@@ -1,5 +1,5 @@
 import type { Config, Redacted } from "effect";
-import { Config as C, Context, Effect, Layer, Schema } from "effect";
+import { Config as C, Context, Effect, Layer, Match, Schema } from "effect";
 import type * as Environment from "effect-build/Environment";
 import * as Tool from "effect-build/Tool";
 import { ChildProcess } from "effect/process";
@@ -59,34 +59,32 @@ export const Status = Schema.Struct({
 });
 export type Status = typeof Status.Type;
 
-const credentialArgs = (credential: Credential): ReadonlyArray<CommandLine.Word> => {
-  switch (credential._tag) {
-    case "Keychain":
-      return [
+const credentialArgs = (credential: Credential): ReadonlyArray<CommandLine.Word> =>
+  Match.value(credential).pipe(
+    Match.tagsExhaustive({
+      Keychain: (keychain) => [
         "--keychain-profile",
-        credential.profile,
-        ...(credential.keychain === undefined ? [] : ["--keychain", credential.keychain]),
-      ];
-    case "ApiKey":
-      return [
+        keychain.profile,
+        ...(keychain.keychain === undefined ? [] : ["--keychain", keychain.keychain]),
+      ],
+      ApiKey: (apiKey) => [
         "--key",
-        credential.keyFile,
+        apiKey.keyFile,
         "--key-id",
-        credential.keyId,
-        ...(credential.issuer === undefined ? [] : ["--issuer", credential.issuer]),
-      ];
-    case "AppleId":
-      // notarytool supports native password flags; Effect 4.2 keeps Redacted args redacted until OS spawn.
-      return [
+        apiKey.keyId,
+        ...(apiKey.issuer === undefined ? [] : ["--issuer", apiKey.issuer]),
+      ],
+      AppleId: (appleId) => [
+        // notarytool supports native password flags; Effect 4.2 keeps Redacted args redacted until OS spawn.
         "--apple-id",
-        credential.appleId,
+        appleId.appleId,
         "--team-id",
-        credential.teamId,
+        appleId.teamId,
         "--password",
-        credential.password,
-      ];
-  }
-};
+        appleId.password,
+      ],
+    }),
+  );
 
 export interface Options {
   /** Explicit native notarytool path. Otherwise xcrun is resolved once. */

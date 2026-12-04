@@ -1,5 +1,5 @@
 import { UserFacingError } from "alchemy/UserFacingError";
-import { ErrorReporter, Predicate, Schema } from "effect";
+import { ErrorReporter, Predicate, Runtime, Schema } from "effect";
 
 /** User-facing Alchemy provider error produced when a native `effect-build` operation fails. */
 export class EffectBuildError extends Schema.TaggedError<EffectBuildError>()("EffectBuildError", {
@@ -9,6 +9,7 @@ export class EffectBuildError extends Schema.TaggedError<EffectBuildError>()("Ef
   cause: Schema.Defect(),
 }) {
   readonly [UserFacingError] = true as const;
+  override readonly [Runtime.errorExitCode] = 1 as const;
   override readonly [ErrorReporter.severity] = "Error" as const;
   override get [ErrorReporter.attributes](): Readonly<Record<string, unknown>> {
     return { resource: this.resource, step: this.step };
@@ -28,7 +29,7 @@ export const toProviderError = (context: {
   if (isEffectBuildError(cause)) return cause;
   const detail = Predicate.isError(cause)
     ? cause.message
-    : Predicate.isObject(cause) && Predicate.hasProperty(cause, "message") && typeof cause.message === "string"
+    : Predicate.isObject(cause) && Predicate.hasProperty(cause, "message") && Predicate.isString(cause.message)
     ? cause.message
     : "unexpected failure";
   return EffectBuildError.make({ resource: context.resource, step: context.step, detail, cause });

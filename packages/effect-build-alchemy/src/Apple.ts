@@ -2,7 +2,6 @@ import * as Artifacts from "alchemy/Artifacts";
 import { havePropsChanged, isResolved } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
-import { sha256Object } from "alchemy/Util/sha256";
 import { Effect, FileSystem, Path } from "effect";
 import type { Duration } from "effect";
 import { Codesign, Notarytool, Stapler } from "effect-build-apple";
@@ -17,6 +16,7 @@ import type { Providers } from "./Collection.js";
 import { EffectBuildError, toProviderError } from "./Errors.js";
 import {
   envForHash,
+  hashCanonical,
   inspectFileArtifact,
   lazyTool,
   removeOutputPath,
@@ -232,7 +232,7 @@ export const MacOSSignedProvider = (options?: AppleProviderOptions) =>
               Effect.mapError(toProviderError({ resource: macOSSignedType, step: "hash" })),
             );
           }
-          const inputHash = yield* sha256Object(propFingerprint(news, sourceSha256));
+          const inputHash = yield* hashCanonical(propFingerprint(news, sourceSha256));
           if (inputHash !== output.hash.input) return { action: "update" as const };
           const inspected = yield* inspectFileArtifact({
             resource: macOSSignedType,
@@ -250,7 +250,7 @@ export const MacOSSignedProvider = (options?: AppleProviderOptions) =>
             : yield* Digest.sha256(sourcePath).pipe(
               Effect.mapError(toProviderError({ resource: macOSSignedType, step: "hash" })),
             );
-          const inputHash = news.memo === false ? undefined : yield* sha256Object(propFingerprint(news, sourceSha256));
+          const inputHash = news.memo === false ? undefined : yield* hashCanonical(propFingerprint(news, sourceSha256));
           const signed = yield* Effect.gen(function*() {
             if (news.outfile === undefined) {
               return yield* signAt(sourcePath, news, cwd, hooks);
