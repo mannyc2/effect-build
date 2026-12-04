@@ -6,9 +6,10 @@ A binding is an Effect service: resolve an executable once, then call its method
 package, sign, or inspect files. Methods return paths or native reports. Applications supply
 the platform, choose publication boundaries, and compose the release workflow.
 
-This is **0.9.0**, with Effect 4.0.0. The 0.9 API replaces the earlier
-artifact and provider model without compatibility aliases. See the [changelog](CHANGELOG.md)
-for the breaking changes.
+This is **0.10.0**, built on **Effect 4.2.0**, with an optional first-class **Alchemy v2**
+provider package (`effect-build-alchemy`). Core and all ten pure bindings have zero Alchemy
+dependency and work standalone in any Effect application. See the [changelog](CHANGELOG.md)
+for details.
 
 ## A build is an Effect
 
@@ -50,39 +51,45 @@ Producing bindings write directly by default. `atomic: true` stages beside the d
 one rename for a file, or one rename per produced bundle file. Bundle publication preserves
 unrelated destination files and can partially commit. See [publication and errors](docs/errors.md).
 
-## Bindings
+## Bindings and Alchemy integration
 
-Core and all eight bindings share the 0.9.0 version. Each binding depends on core, with no provider sibling
-dependencies. The service owns its native flags, inputs, and results.
+Core, ten pure-Effect toolchain bindings, and the optional Alchemy provider package share the
+**0.10.0** version. Pure bindings depend only on `effect-build` (no sibling dependencies, zero
+Alchemy dependency). `effect-build-alchemy` layers declarative Alchemy v2 resources on top of
+the pure bindings with `alchemy` as a peer dependency.
 
-| Package                                                           | Services and operations                              |
-| ----------------------------------------------------------------- | ---------------------------------------------------- |
-| [effect-build-bun](packages/effect-build-bun/README.md)           | `Bun.build`, `Bun.compile`                           |
-| [effect-build-deno](packages/effect-build-deno/README.md)         | `Deno.compile`, `Deno.bundle`                        |
-| [effect-build-node-sea](packages/effect-build-node-sea/README.md) | `NodeSea.assemble` through native `node --build-sea` |
-| [effect-build-python](packages/effect-build-python/README.md)     | `Python.build` through uv                            |
-| [effect-build-nfpm](packages/effect-build-nfpm/README.md)         | `Nfpm.package`                                       |
-| [effect-build-sbom](packages/effect-build-sbom/README.md)         | `Sbom.generate`, `Sbom.report` through Syft          |
-| [effect-build-apple](packages/effect-build-apple/README.md)       | `Codesign`, `Notarytool`, `Stapler`                  |
-| [effect-build-windows](packages/effect-build-windows/README.md)   | `SignTool.sign`, `SignTool.verify`                   |
+| Package                                                           | Services and operations                                                             |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [effect-build-bun](packages/effect-build-bun/README.md)           | `Bun.build`, `Bun.compile`, `Bun.pack`                                              |
+| [effect-build-deno](packages/effect-build-deno/README.md)         | `Deno.compile`, `Deno.bundle`                                                       |
+| [effect-build-node-sea](packages/effect-build-node-sea/README.md) | `NodeSea.assemble` through native `node --build-sea`                                |
+| [effect-build-python](packages/effect-build-python/README.md)     | `Python.build`, `Python.publish` through uv                                         |
+| [effect-build-nfpm](packages/effect-build-nfpm/README.md)         | `Nfpm.package`                                                                      |
+| [effect-build-sbom](packages/effect-build-sbom/README.md)         | `Sbom.generate`, `Sbom.report` through Syft                                         |
+| [effect-build-apple](packages/effect-build-apple/README.md)       | `Codesign`, `Notarytool`, `Stapler`                                                 |
+| [effect-build-windows](packages/effect-build-windows/README.md)   | `SignTool.sign`, `SignTool.verify`                                                  |
+| [effect-build-git](packages/effect-build-git/README.md)           | `Git.inspect`, `Git.clone`, `Git.fetch`, `Git.commit`, `Git.push`, `Git.tag`        |
+| [effect-build-npm](packages/effect-build-npm/README.md)           | `Npm.pack`, `Npm.viewIntegrity`, `Npm.publish`                                      |
+| [effect-build-alchemy](packages/effect-build-alchemy/README.md)   | Alchemy v2 resources (`BunBinary`, `BunBundle`, `DenoBinary`, `NodeSeaBinary`, ...) |
 
 Here `Bun.build` names the method on the service obtained with `yield* Bun`; operations are
-called on that service instance. JavaScript bundler APIs and archive or wheel format writers
-belong in the application.
+called on that service instance. Every binding method accepts optional `Tool.CallHooks`
+(`timeout`, `onStdoutLine`, `onStderrLine`) and keeps `Redacted` secrets natively redacted in
+`ChildProcess`.
 
 ## Core
 
 [effect-build](packages/effect-build/README.md) exposes six modules. Third-party bindings use
 the same kernel as the packages above.
 
-| Module        | Purpose                                                                               |
-| ------------- | ------------------------------------------------------------------------------------- |
-| `Tool`        | Resolve once; run a command, consume an event stream, or open a scoped native session |
-| `Atomic`      | Stage and publish files or bundle leaves                                              |
-| `Executable`  | Check four bytes for recognizable native executable magic                             |
-| `Digest`      | Stream SHA-256 reads and verify current file bytes                                    |
-| `Environment` | Replace command environments with caller-supplied values                              |
-| `Layout`      | Validate portable relative leaf paths                                                 |
+| Module        | Purpose                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| `Tool`        | Resolve once; run, stream, or open scoped sessions with `Defaults`, `TimedOut`, `display`, SemVer |
+| `Atomic`      | Stage and publish files, bundle leaves, or exclusive directories (`Atomic.exclusiveDirectory`)    |
+| `Executable`  | Check four bytes for recognizable native executable magic (`Bytes.Equivalence`)                   |
+| `Digest`      | Streaming SHA-256/384/512 and SRI integrity (`sha256`, `sha512`, `sriSha512`, verify helpers)     |
+| `Environment` | Replace command environments with caller-supplied values (including native `Redacted`)            |
+| `Layout`      | Validate portable relative leaf paths (`PortablePath` schema)                                     |
 
 `Tool.run` waits for consumed output and the accepted exit code. `Tool.stream` starts when
 consumed, emits decoded events, and checks completion before ending. `Tool.session` returns

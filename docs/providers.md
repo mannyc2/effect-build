@@ -29,16 +29,19 @@ probe. The native operation reports unsupported flags or capabilities through `T
 
 ## Shipped bindings
 
-| Package                                                 | Service                             | Native operations and results                                                          |
-| ------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------- |
-| [Bun](../packages/effect-build-bun/README.md)           | `Bun`                               | `build` returns a bundle directory; `compile` returns an executable path               |
-| [Deno](../packages/effect-build-deno/README.md)         | `Deno`                              | `compile` returns an executable path; `bundle` returns a directory                     |
-| [Node SEA](../packages/effect-build-node-sea/README.md) | `NodeSea`                           | `assemble` runs native `node --build-sea` on already-bundled source and returns a path |
-| [Python](../packages/effect-build-python/README.md)     | `Python`                            | `build` runs uv and returns its output directory                                       |
-| [nFPM](../packages/effect-build-nfpm/README.md)         | `Nfpm`                              | `package` consumes a native config file and returns the package path                   |
-| [Syft](../packages/effect-build-sbom/README.md)         | `Sbom`                              | `generate` writes a selected format; `report` returns native JSON                      |
-| [Apple](../packages/effect-build-apple/README.md)       | `Codesign`, `Notarytool`, `Stapler` | Sign/verify, submit/wait/info/log, and staple/validate                                 |
-| [Windows](../packages/effect-build-windows/README.md)   | `SignTool`                          | Sign an existing file in place or verify it                                            |
+| Package                                                 | Service                             | Native operations and results                                                                            |
+| ------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [Bun](../packages/effect-build-bun/README.md)           | `Bun`                               | `build` returns a bundle directory; `compile` returns an executable path; `pack` returns `PackedArchive` |
+| [Deno](../packages/effect-build-deno/README.md)         | `Deno`                              | `compile` returns an executable path; `bundle` returns a directory                                       |
+| [Node SEA](../packages/effect-build-node-sea/README.md) | `NodeSea`                           | `assemble` runs native `node --build-sea` on already-bundled source and returns a path                   |
+| [Python](../packages/effect-build-python/README.md)     | `Python`                            | `build` builds wheels/sdists and `publish` uploads them via uv                                           |
+| [nFPM](../packages/effect-build-nfpm/README.md)         | `Nfpm`                              | `package` consumes a native config file and returns the package path                                     |
+| [Syft](../packages/effect-build-sbom/README.md)         | `Sbom`                              | `generate` writes a selected format; `report` returns native JSON                                        |
+| [Apple](../packages/effect-build-apple/README.md)       | `Codesign`, `Notarytool`, `Stapler` | Sign/verify, submit/wait/info/log, and staple/validate                                                   |
+| [Windows](../packages/effect-build-windows/README.md)   | `SignTool`                          | Sign an existing file in place or verify it                                                              |
+| [Git](../packages/effect-build-git/README.md)           | `Git`                               | `inspect`, `clone`, `fetch`, `commit`, `push`, `tag`                                                     |
+| [Npm](../packages/effect-build-npm/README.md)           | `Npm`                               | `pack`, `viewIntegrity`, `publish`                                                                       |
+| [Alchemy](../packages/effect-build-alchemy/README.md)   | `Providers` + 9 resources           | Declarative Alchemy v2 build, packaging, SBOM, and signing resources with lazy tool resolution           |
 
 Inputs and flags stay native to the tool. Bun compile uses native `bun-...` target strings.
 Deno exposes its six native target triples; omitting the target lets Deno choose its host.

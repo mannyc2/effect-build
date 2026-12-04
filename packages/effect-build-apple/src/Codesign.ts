@@ -1,13 +1,13 @@
 import type { Config } from "effect";
 import { Config as C, Context, Effect, Layer, Path, Sink } from "effect";
-import * as Environment from "effect-build/Environment";
+import type * as Environment from "effect-build/Environment";
 import * as Tool from "effect-build/Tool";
 import { ChildProcess } from "effect/process";
 
 interface Common {
   readonly path: string;
   readonly cwd?: string | undefined;
-  /** `Redacted` values are revealed only into the command and removed from failure diagnostics. */
+  /** `Redacted` values stay redacted in `ChildProcess` and are scrubbed from failure diagnostics and live taps. */
   readonly env?: Environment.Variables | undefined;
   readonly extendEnv?: boolean | undefined;
   readonly extraArgs?: ReadonlyArray<string> | undefined;
@@ -34,39 +34,50 @@ export class Codesign extends Context.Service<Codesign>()("effect-build-apple/Co
   make: Effect.fn("Codesign.make")(function*(options: Options = {}) {
     const tool = yield* Tool.make("codesign", options);
     const path = yield* Path.Path;
-    const run = (input: SignInput | VerifyInput, args: ReadonlyArray<string>) => {
-      const { env, redact } = Environment.reveal(input.env);
-      return tool.run(
-        ChildProcess.make(tool.executable, args, { cwd: input.cwd, env, extendEnv: input.extendEnv, stdin: "ignore" }),
+    const run = (input: SignInput | VerifyInput, args: ReadonlyArray<string>, hooks?: Tool.CallHooks) =>
+      tool.run(
+        ChildProcess.make(tool.executable, args, {
+          cwd: input.cwd,
+          env: input.env === undefined ? undefined : { ...input.env },
+          extendEnv: input.extendEnv,
+          stdin: "ignore",
+        }),
         Sink.drain,
-        { redact },
+        hooks,
       );
-    };
     return {
       /** Signs a path in place. Nested code ordering belongs to the application. */
-      sign: Effect.fn("Codesign.sign")(function*(input: SignInput) {
+      sign: Effect.fn("Codesign.sign")(function*(input: SignInput, hooks?: Tool.CallHooks) {
         const destination = path.resolve(input.cwd ?? ".", input.path);
-        yield* run(input, [
-          ...(input.extraArgs ?? []),
-          "--sign",
-          input.identity,
-          ...(input.force === true ? ["--force"] : []),
-          ...(input.hardenedRuntime === true ? ["--options", "runtime"] : []),
-          ...(input.timestamp === undefined ? [] : [input.timestamp ? "--timestamp" : "--timestamp=none"]),
-          ...(input.entitlements === undefined ? [] : ["--entitlements", input.entitlements]),
-          "--",
-          destination,
-        ]);
+        yield* run(
+          input,
+          [
+            ...(input.extraArgs ?? []),
+            "--sign",
+            input.identity,
+            ...(input.force === true ? ["--force"] : []),
+            ...(input.hardenedRuntime === true ? ["--options", "runtime"] : []),
+            ...(input.timestamp === undefined ? [] : [input.timestamp ? "--timestamp" : "--timestamp=none"]),
+            ...(input.entitlements === undefined ? [] : ["--entitlements", input.entitlements]),
+            "--",
+            destination,
+          ],
+          hooks,
+        );
         return destination;
       }),
-      verify: Effect.fn("Codesign.verify")(function*(input: VerifyInput) {
-        yield* run(input, [
-          ...(input.extraArgs ?? []),
-          "--verify",
-          ...(input.strict === true ? ["--strict"] : []),
-          "--",
-          path.resolve(input.cwd ?? ".", input.path),
-        ]);
+      verify: Effect.fn("Codesign.verify")(function*(input: VerifyInput, hooks?: Tool.CallHooks) {
+        yield* run(
+          input,
+          [
+            ...(input.extraArgs ?? []),
+            "--verify",
+            ...(input.strict === true ? ["--strict"] : []),
+            "--",
+            path.resolve(input.cwd ?? ".", input.path),
+          ],
+          hooks,
+        );
       }),
     };
   }),

@@ -1,6 +1,6 @@
 {
   "name": "effect-build-deno",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Native Deno compile and bundle operations as a typed Effect service.",
   "type": "module",
   "license": "MIT",
@@ -48,10 +48,10 @@
     "effect-build": "workspace:^"
   },
   "peerDependencies": {
-    "effect": ">=4.0.0 <4.1.0"
+    "effect": "~4.2.0"
   },
   "devDependencies": {
-    "effect": "4.0.0"
+    "effect": "4.2.0"
   },
   "engines": {
     "node": ">=22.19.0"

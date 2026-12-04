@@ -1,7 +1,7 @@
 import type { Config } from "effect";
 import { Config as C, Context, Effect, Layer, Path, Schema, Sink } from "effect";
 import * as Atomic from "effect-build/Atomic";
-import * as Environment from "effect-build/Environment";
+import type * as Environment from "effect-build/Environment";
 import * as Tool from "effect-build/Tool";
 import { ChildProcess } from "effect/process";
 
@@ -11,7 +11,7 @@ interface Common {
   /** A native Syft source, for example a directory path or `file:archive.tar`. */
   readonly source: string;
   readonly cwd?: string | undefined;
-  /** `Redacted` values are revealed only into the command and removed from failure diagnostics. */
+  /** `Redacted` values stay redacted in `ChildProcess` and are scrubbed from failure diagnostics and live taps. */
   readonly env?: Environment.Variables | undefined;
   readonly extendEnv?: boolean | undefined;
   readonly extraArgs?: ReadonlyArray<string> | undefined;
@@ -39,9 +39,9 @@ export class Sbom extends Context.Service<Sbom>()("effect-build-sbom/Sbom", {
       input: ReportInput,
       output: string,
       sink: Sink.Sink<A, Uint8Array, Uint8Array, Tool.ToolError>,
-    ) => {
-      const { env, redact } = Environment.reveal(input.env);
-      return tool.run(
+      hooks?: Tool.CallHooks,
+    ) =>
+      tool.run(
         ChildProcess.make(tool.executable, [
           "scan",
           input.source,
@@ -49,23 +49,27 @@ export class Sbom extends Context.Service<Sbom>()("effect-build-sbom/Sbom", {
           "--output",
           output,
           "--quiet",
-        ], { cwd: input.cwd, env, extendEnv: input.extendEnv, stdin: "ignore" }),
+        ], {
+          cwd: input.cwd,
+          env: input.env === undefined ? undefined : { ...input.env },
+          extendEnv: input.extendEnv,
+          stdin: "ignore",
+        }),
         sink,
-        { redact },
+        hooks,
       );
-    };
     return {
       /** Writes the requested native format; discovery does not establish completeness. */
-      generate: Effect.fn("Sbom.generate")(function*(input: GenerateInput) {
+      generate: Effect.fn("Sbom.generate")(function*(input: GenerateInput, hooks?: Tool.CallHooks) {
         const outfile = path.resolve(input.cwd ?? ".", input.outfile);
-        const produce = (out: string) => scan(input, `${input.format}=${out}`, Sink.drain);
+        const produce = (out: string) => scan(input, `${input.format}=${out}`, Sink.drain, hooks);
         if (input.atomic === true) return yield* Atomic.file(outfile, produce);
         yield* produce(outfile);
         return outfile;
       }, Effect.provideContext(platform)),
       /** Decodes Syft's native JSON report, bounded to 16 MiB. */
-      report: Effect.fn("Sbom.report")(function*(input: ReportInput) {
-        const json = yield* scan(input, "syft-json", tool.text({ maxBytes: 16 * 1024 * 1024 }));
+      report: Effect.fn("Sbom.report")(function*(input: ReportInput, hooks?: Tool.CallHooks) {
+        const json = yield* scan(input, "syft-json", tool.text({ maxBytes: "16 MiB" }), hooks);
         return yield* tool.decode(Schema.fromJsonString(Schema.Json))(json);
       }),
     };

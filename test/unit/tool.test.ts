@@ -4,7 +4,9 @@ import {
   Cause,
   ConfigProvider,
   Deferred,
+  Duration,
   Effect,
+  ErrorReporter,
   Exit,
   Fiber,
   FileSystem,
@@ -13,9 +15,11 @@ import {
   Option,
   Path,
   PlatformError,
+  Redactable,
   Redacted,
   Ref,
   Schema,
+  SemVer,
   Sink,
   Stream,
   Tracer,
@@ -46,7 +50,7 @@ const makeFake = (handle: ChildProcessSpawner.ChildProcessHandle) =>
 const fileInfo = (type: FileSystem.File.Type, mode: number): FileSystem.File.Info => ({
   type,
   mode,
-  dev: 0,
+  dev: 0n,
   size: ByteSize.bytes(0),
   mtime: Option.none(),
   atime: Option.none(),
@@ -443,16 +447,20 @@ describe("construction", () => {
       const spawned: Array<ChildProcess.Command> = [];
       const tool = yield* Tool.make("fixture", {
         executable: "fixture",
-        version: { args: ["--version"], tested: "1.x", isTested: () => true },
+        version: { args: ["--version"], range: "1.x" },
         mapCommand: Environment.scrub({ ONLY: "allowed" }),
       }).pipe(
         // oxlint-disable-next-line effecttsgo/strict-effect-provide -- This test construction provides its complete fake platform once.
         Effect.provide(Layer.mergeAll(
-          ToolTest.layer((request) => Effect.sync(() => spawned.push(request)).pipe(Effect.as(ToolTest.handle()))),
+          ToolTest.layer((request) =>
+            Effect.sync(() => spawned.push(request)).pipe(Effect.as(ToolTest.handle({ stdout: "1.2.3\n" })))
+          ),
           FileSystem.layerNoop({}),
           Path.layer,
         )),
       );
+      assert.isDefined(tool.version);
+      assert.strictEqual(SemVer.format(tool.version), "1.2.3");
       yield* tool.run(command, Sink.drain);
       yield* Stream.runDrain(tool.stream(command, (stdout) => stdout));
       yield* Effect.scoped(tool.session(command));
@@ -490,7 +498,7 @@ describe("construction", () => {
       const fiber = yield* Effect.forkChild(
         Tool.make("fixture", {
           executable: "fixture",
-          version: { args: ["--version"], tested: "1.x", isTested: () => true },
+          version: { args: ["--version"], range: "1.x" },
         }).pipe(
           // oxlint-disable-next-line effecttsgo/strict-effect-provide -- This test construction provides its complete fake platform once.
           Effect.provide(
@@ -511,8 +519,9 @@ describe("construction", () => {
       yield* TestClock.adjust("1 millis");
       const tool = yield* Fiber.join(fiber);
       assert.strictEqual(tool.name, "fixture");
+      assert.isUndefined(tool.version);
       assert.strictEqual(yield* Ref.get(released), 1);
-      assert.deepStrictEqual(warnings, ["fixture version probe timed out after 10 seconds; tested range is 1.x"]);
+      assert.deepStrictEqual(warnings, ["fixture version probe timed out after 10s; tested range is 1"]);
     }));
 
   it.effect("probes once when selected, warns only when needed, and logs no raw output", () =>
@@ -521,9 +530,16 @@ describe("construction", () => {
       const expected = {
         absent: [],
         tested: [],
-        untested: ["fixture is outside the tested range 1.x"],
-        versioned: ["fixture is outside the tested range 1.x (found 9.8.7)"],
-        failed: ["fixture version probe exited with code 1; tested range is 1.x"],
+        untested: ["fixture is outside the tested range 1"],
+        versioned: ["fixture is outside the tested range 1 (found 9.8.7)"],
+        failed: ["fixture version probe exited with code 1; tested range is 1"],
+      };
+      const outputs = {
+        absent: "",
+        tested: "fixture v1.4.2 (build)",
+        untested: "PRIVATE_VERSION_OUTPUT",
+        versioned: "PRIVATE_VERSION_OUTPUT 9.8.7",
+        failed: "PRIVATE_VERSION_OUTPUT",
       };
       for (const mode of modes) {
         const probes: Array<ChildProcess.Command> = [];
@@ -533,9 +549,7 @@ describe("construction", () => {
         });
         const options: Tool.Options = {
           executable: "fixture",
-          version: mode === "absent"
-            ? undefined
-            : { args: ["--version"], tested: "1.x", isTested: () => mode === "tested" },
+          version: mode === "absent" ? undefined : { args: ["--version"], range: "1.x" },
         };
         const tool = yield* Tool.make("fixture", options).pipe(
           // oxlint-disable-next-line effecttsgo/strict-effect-provide -- This test provides its complete fake platform once.
@@ -544,7 +558,7 @@ describe("construction", () => {
               Effect.sync(() => {
                 probes.push(request);
                 return ToolTest.handle({
-                  stdout: mode === "versioned" ? "PRIVATE_VERSION_OUTPUT 9.8.7" : "PRIVATE_VERSION_OUTPUT",
+                  stdout: outputs[mode],
                   stderr: "PRIVATE_VERSION_DIAGNOSTIC",
                   exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(mode === "failed" ? 1 : 0)),
                 });
@@ -558,6 +572,15 @@ describe("construction", () => {
         assert.strictEqual(tool.executable, "fixture");
         assert.strictEqual(probes.length, mode === "absent" ? 0 : 1);
         assert.deepStrictEqual(warnings, expected[mode]);
+        if (mode === "tested") {
+          assert.strictEqual(tool.version === undefined ? "" : SemVer.format(tool.version), "1.4.2");
+        }
+        if (mode === "versioned") {
+          assert.strictEqual(tool.version === undefined ? "" : SemVer.format(tool.version), "9.8.7");
+        }
+        if (mode === "absent" || mode === "untested" || mode === "failed") {
+          assert.isUndefined(tool.version);
+        }
       }
     }));
 });
@@ -631,6 +654,7 @@ it.effect("sanitizes every native handle failure, including Deno syscall and rer
     const native = ChildProcessSpawner.makeHandle({
       pid: ChildProcessSpawner.ProcessId(1),
       exitCode: failed,
+      exitStatus: failed,
       isRunning: failed,
       kill: () => failed,
       stdin: Sink.fail(bad),
@@ -645,6 +669,7 @@ it.effect("sanitizes every native handle failure, including Deno syscall and rer
     const handle = yield* tool.session(command);
     const failures = yield* Effect.all([
       handle.exitCode.pipe(Effect.flip),
+      handle.exitStatus.pipe(Effect.flip),
       handle.isRunning.pipe(Effect.flip),
       handle.kill().pipe(Effect.flip),
       Stream.empty.pipe(Stream.run(handle.stdin), Effect.flip),
@@ -687,3 +712,108 @@ it.effect("removes argument tokens from spawn failures without rewriting the exe
     assert.include(error.message, `spawn ${executable} ENOENT (<redacted> <redacted> <redacted>)`);
     assert.notInclude(JSON.stringify(error), "SECRET");
   }));
+
+describe("Effect 4.2 tool hooks, timeouts, defaults, and reporting", () => {
+  it.effect("enforces run and stream timeouts with SIGTERM/grace kill and redacted partial stderr", () =>
+    Effect.gen(function*() {
+      for (const mode of ["run", "stream"] as const) {
+        const kills: Array<ChildProcess.KillOptions | undefined> = [];
+        const stderrReady = yield* Deferred.make<void>();
+        const handle = ToolTest.handle({
+          stdout: Stream.never,
+          stderr: Stream.concat(
+            Stream.fromEffect(
+              Deferred.succeed(stderrReady, undefined).pipe(Effect.as(bytes("stuck on TOKEN-123\n"))),
+            ),
+            Stream.never,
+          ),
+          exitCode: Effect.never,
+          kill: (options) =>
+            Effect.sync(() => {
+              kills.push(options);
+            }),
+        });
+        const tool = yield* makeFake(handle);
+        const secretCommand = ChildProcess.make("fixture", ["--token", Redacted.make("TOKEN-123")]);
+        const operation = mode === "run"
+          ? tool.run(secretCommand, Sink.drain, { timeout: "2 seconds" })
+          : tool.stream(secretCommand, (stdout) => stdout, { timeout: "2 seconds" }).pipe(Stream.runDrain);
+        const fiber = yield* Effect.forkChild(
+          operation.pipe(
+            Effect.provideService(Tool.Defaults, { stderrTailBytes: "1 KiB", killGracePeriod: "750 millis" }),
+            Effect.flip,
+          ),
+        );
+        yield* Deferred.await(stderrReady);
+        yield* TestClock.adjust("1999 millis");
+        assert.isUndefined(fiber.pollUnsafe());
+        yield* TestClock.adjust("1 millis");
+        const error = yield* Fiber.join(fiber);
+        assert.instanceOf(error.reason, Tool.TimedOut);
+        assert.strictEqual(error.reason.timeout, "2s");
+        assert.strictEqual(error.reason.stderr, "stuck on <redacted>\n");
+        assert.notInclude(JSON.stringify(error), "TOKEN-123");
+        assert.lengthOf(kills, 1);
+        assert.strictEqual(kills[0]?.killSignal, "SIGTERM");
+        assert.deepStrictEqual(kills[0]?.forceKillAfter, Duration.millis(750));
+      }
+    }));
+
+  it.effect("streams redacted stdout and stderr lines live without disturbing the output sink", () =>
+    Effect.gen(function*() {
+      const stdoutLines: Array<string> = [];
+      const stderrLines: Array<string> = [];
+      const secret = Redacted.make("TOP-SECRET");
+      const envSecret = Redacted.make("ENV-SECRET");
+      const handle = ToolTest.handle({
+        stdout: Stream.make(bytes("step 1 TOP-"), bytes("SECRET ok\r\nstep 2 done")),
+        stderr: Stream.make(bytes("warn ENV-"), bytes("SECRET\nfinal")),
+      });
+      const tool = yield* makeFake(handle);
+      const output = yield* tool.run(
+        ChildProcess.make("fixture", ["--key", secret], { env: { TOKEN: envSecret } }),
+        tool.text({ maxBytes: "1 KiB" }),
+        {
+          onStdoutLine: (line) =>
+            Effect.sync(() => {
+              stdoutLines.push(line);
+            }),
+          onStderrLine: (line) =>
+            Effect.sync(() => {
+              stderrLines.push(line);
+            }),
+        },
+      );
+      assert.strictEqual(output, "step 1 TOP-SECRET ok\r\nstep 2 done");
+      assert.deepStrictEqual(stdoutLines, ["step 1 <redacted> ok", "step 2 done"]);
+      assert.deepStrictEqual(stderrLines, ["warn <redacted>", "final"]);
+    }));
+
+  it.effect("exposes CommandLine.display, ErrorReporter metadata, and Redactable representation", () =>
+    Effect.gen(function*() {
+      const tool = yield* makeFake(
+        ToolTest.handle({ stderr: "failed", exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(42)) }),
+      );
+      assert.strictEqual(
+        tool.display(["git", "push", Redacted.make("ghp_secret"), "origin main"]),
+        "git push <redacted> 'origin main'",
+      );
+      assert.strictEqual(
+        Tool.display(["curl", "-H", Redacted.make("bearer")]),
+        "curl -H <redacted>",
+      );
+      const error = yield* tool.run(command, Sink.drain).pipe(Effect.flip);
+      assert.strictEqual(ErrorReporter.getSeverity(error), "Error");
+      assert.deepStrictEqual(ErrorReporter.getAttributes(error), {
+        tool: "fixture",
+        reason: "Exit",
+        exitCode: 42,
+      });
+      assert.deepStrictEqual(Redactable.redact(error), {
+        _tag: "ToolError",
+        tool: "fixture",
+        reason: "Exit",
+        message: "fixture exited with code 42: failed",
+      });
+    }));
+});

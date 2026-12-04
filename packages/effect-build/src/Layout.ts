@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, ErrorReporter, Match, Schema } from "effect";
 
 export class InvalidPath extends Schema.TaggedError<InvalidPath>()("InvalidPath", {
   detail: Schema.String,
@@ -20,13 +20,17 @@ export class LayoutError extends Schema.TaggedError<LayoutError>()("LayoutError"
   path: Schema.String,
   reason: Schema.Union([InvalidPath, Collision]),
 }) {
+  override readonly [ErrorReporter.severity] = "Error" as const;
+  override get [ErrorReporter.attributes](): Readonly<Record<string, unknown>> {
+    return { path: this.path, reason: this.reason._tag };
+  }
   override get message(): string {
-    switch (this.reason._tag) {
-      case "InvalidPath":
-        return `Invalid portable path ${this.path}: ${this.reason.detail}`;
-      case "Collision":
-        return `Portable path ${this.path} collides with ${this.reason.previous}`;
-    }
+    return Match.value(this.reason).pipe(
+      Match.tagsExhaustive({
+        InvalidPath: (reason) => `Invalid portable path ${this.path}: ${reason.detail}`,
+        Collision: (reason) => `Portable path ${this.path} collides with ${reason.previous}`,
+      }),
+    );
   }
 }
 
@@ -45,6 +49,13 @@ const pathIssue = (path: string): string | undefined => {
   }
   return undefined;
 };
+
+/** Branded relative POSIX path safe across Linux, macOS, and Windows archives and checkouts. */
+export const PortablePath = Schema.String.pipe(
+  Schema.check(Schema.makeFilter((value) => pathIssue(value))),
+  Schema.brand("PortablePath"),
+);
+export type PortablePath = typeof PortablePath.Type;
 
 /** Validates relative leaf file/symlink paths; directories are implicit prefixes.
  * Rejects Windows device names and separators, and NFC/case/prefix collisions.

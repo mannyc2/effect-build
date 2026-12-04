@@ -1,0 +1,109 @@
+{
+  "name": "effect-build-alchemy",
+  "version": "0.10.0",
+  "description": "First-class Alchemy v2 resources and providers backed by effect-build native tool bindings.",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "keywords": [
+    "effect",
+    "alchemy",
+    "build",
+    "bun",
+    "deno",
+    "nfpm",
+    "sbom",
+    "signing"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-build.git",
+    "directory": "packages/effect-build-alchemy"
+  },
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-build/issues"
+  },
+  "homepage": "https://github.com/mannyc2/effect-build#readme",
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./Providers": {
+      "types": "./dist/Providers.d.ts",
+      "import": "./dist/Providers.js"
+    },
+    "./Errors": {
+      "types": "./dist/Errors.d.ts",
+      "import": "./dist/Errors.js"
+    },
+    "./Bun": {
+      "types": "./dist/Bun.d.ts",
+      "import": "./dist/Bun.js"
+    },
+    "./Deno": {
+      "types": "./dist/Deno.d.ts",
+      "import": "./dist/Deno.js"
+    },
+    "./NodeSea": {
+      "types": "./dist/NodeSea.d.ts",
+      "import": "./dist/NodeSea.js"
+    },
+    "./Python": {
+      "types": "./dist/Python.d.ts",
+      "import": "./dist/Python.js"
+    },
+    "./Nfpm": {
+      "types": "./dist/Nfpm.d.ts",
+      "import": "./dist/Nfpm.js"
+    },
+    "./Sbom": {
+      "types": "./dist/Sbom.d.ts",
+      "import": "./dist/Sbom.js"
+    },
+    "./Apple": {
+      "types": "./dist/Apple.d.ts",
+      "import": "./dist/Apple.js"
+    },
+    "./Windows": {
+      "types": "./dist/Windows.d.ts",
+      "import": "./dist/Windows.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.json --force",
+    "check": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "effect-build": "workspace:^",
+    "effect-build-apple": "workspace:^",
+    "effect-build-bun": "workspace:^",
+    "effect-build-deno": "workspace:^",
+    "effect-build-nfpm": "workspace:^",
+    "effect-build-node-sea": "workspace:^",
+    "effect-build-python": "workspace:^",
+    "effect-build-sbom": "workspace:^",
+    "effect-build-windows": "workspace:^"
+  },
+  "peerDependencies": {
+    "alchemy": "^2.0.0-beta.88",
+    "effect": "~4.2.0"
+  },
+  "devDependencies": {
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

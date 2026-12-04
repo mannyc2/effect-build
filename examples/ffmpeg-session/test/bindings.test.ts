@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Path, Redacted, Stream } from "effect";
 import { ToolTest } from "effect-build/testing";
 import { ChildProcessSpawner } from "effect/process";
+import type { CommandLine } from "effect/process";
 import { Ffmpeg } from "../src/Ffmpeg.js";
 import { Ffprobe } from "../src/Ffprobe.js";
 
@@ -10,7 +11,7 @@ const platform = Layer.merge(FileSystem.layerNoop({}), Path.layer);
 describe("ffprobe native protocols", () => {
   it.effect("decodes duplicated MPEG-TS codec rows and finite duration through the captured spawner", () =>
     Effect.gen(function*() {
-      const calls: ReadonlyArray<string>[] = [];
+      const calls: Array<ReadonlyArray<CommandLine.Word>> = [];
       const spawner = ToolTest.layer((command) =>
         Effect.sync(() => {
           if (command._tag !== "StandardCommand") return assert.fail("expected a native ffprobe command");

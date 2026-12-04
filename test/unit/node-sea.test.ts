@@ -4,6 +4,7 @@ import { Effect, FileSystem, Layer, Path, Schema } from "effect";
 import { NodeSea } from "effect-build-node-sea";
 import { ToolTest } from "effect-build/testing";
 import { ChildProcessSpawner } from "effect/process";
+import type { CommandLine } from "effect/process";
 
 const Config = Schema.fromJsonString(Schema.Struct({
   main: Schema.String,
@@ -20,7 +21,7 @@ describe("NodeSea", () => {
       const directory = yield* fs.makeTempDirectoryScoped({ prefix: "sea-binding-test-" });
       const main = path.join(directory, "main.cjs");
       yield* fs.writeFileString(main, 'console.log("hello");');
-      const calls: ReadonlyArray<string>[] = [];
+      const calls: Array<ReadonlyArray<CommandLine.Word>> = [];
       const spawner = ToolTest.layer((command) =>
         Effect.gen(function*() {
           if (command._tag !== "StandardCommand") return assert.fail("expected a native Node command");
@@ -29,7 +30,7 @@ describe("NodeSea", () => {
           if (command.args[0] === "--version") return ToolTest.handle({ stdout: "v26.7.0\n" });
           if (command.args[0] === "--build-sea") {
             const configFile = command.args[1];
-            assert.isDefined(configFile);
+            if (typeof configFile !== "string") return assert.fail("expected a config file path");
 
             const config = yield* fs.readFileString(configFile).pipe(Effect.flatMap(Schema.decodeEffect(Config)));
             assert.strictEqual(config.main, main);

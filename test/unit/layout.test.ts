@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import * as Layout from "../../packages/effect-build/src/Layout.ts";
 
 it.effect("accepts distinct leaves sharing implicit directories", () =>
@@ -79,4 +79,12 @@ it.effect("recovers from collisions by reason while preserving invalid paths", (
     assert.strictEqual(error._tag, "LayoutError");
     assert.strictEqual(error.path, "../app");
     assert.strictEqual(error.reason._tag, "InvalidPath");
+  }));
+
+it.effect("PortablePath schema validates individual portable paths", () =>
+  Effect.gen(function*() {
+    const valid = yield* Schema.decodeEffect(Layout.PortablePath)("bin/app.exe");
+    assert.strictEqual(valid, "bin/app.exe");
+    const invalid = yield* Schema.decodeEffect(Layout.PortablePath)("../escape").pipe(Effect.flip);
+    assert.strictEqual(invalid._tag, "SchemaError");
   }));

@@ -85,3 +85,14 @@ it("reveals Redacted values into env and lists them for diagnostic redaction", (
   assert.deepStrictEqual(revealed.redact, [secret]);
   assert.deepStrictEqual(Environment.reveal(undefined), { env: undefined, redact: [] });
 });
+
+it("scrub accepts Redacted values directly for Effect 4.2 native env redaction", () => {
+  const secret = Redacted.make("token");
+  const command = ChildProcess.make("tool", [], { env: { OLD: "x" }, extendEnv: true });
+  const scrubbed = command.pipe(Environment.scrub({ TOKEN: secret, MODE: "ci" }));
+  assert.strictEqual(scrubbed._tag, "StandardCommand");
+  if (scrubbed._tag === "StandardCommand") {
+    assert.strictEqual(scrubbed.options.extendEnv, false);
+    assert.deepStrictEqual(scrubbed.options.env, { TOKEN: secret, MODE: "ci" });
+  }
+});

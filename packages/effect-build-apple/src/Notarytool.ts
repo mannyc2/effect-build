@@ -1,8 +1,9 @@
-import type { Config } from "effect";
-import { Config as C, Context, Effect, Layer, Redacted, Schema } from "effect";
-import * as Environment from "effect-build/Environment";
+import type { Config, Redacted } from "effect";
+import { Config as C, Context, Effect, Layer, Match, Schema } from "effect";
+import type * as Environment from "effect-build/Environment";
 import * as Tool from "effect-build/Tool";
 import { ChildProcess } from "effect/process";
+import type { CommandLine } from "effect/process";
 
 export type Credential =
   | {
@@ -26,7 +27,7 @@ export type Credential =
 interface Common {
   readonly credential: Credential;
   readonly cwd?: string | undefined;
-  /** `Redacted` values are revealed only into the command and removed from failure diagnostics. */
+  /** `Redacted` values stay redacted in `ChildProcess` and are scrubbed from failure diagnostics and live taps. */
   readonly env?: Environment.Variables | undefined;
   readonly extendEnv?: boolean | undefined;
   readonly extraArgs?: ReadonlyArray<string> | undefined;
@@ -58,45 +59,32 @@ export const Status = Schema.Struct({
 });
 export type Status = typeof Status.Type;
 
-const credentials = (
-  credential: Credential,
-): { readonly args: ReadonlyArray<string>; readonly redact: ReadonlyArray<Redacted.Redacted<string>> } => {
-  switch (credential._tag) {
-    case "Keychain":
-      return {
-        args: [
-          "--keychain-profile",
-          credential.profile,
-          ...(credential.keychain === undefined ? [] : ["--keychain", credential.keychain]),
-        ],
-        redact: [],
-      };
-    case "ApiKey":
-      return {
-        args: [
-          "--key",
-          credential.keyFile,
-          "--key-id",
-          credential.keyId,
-          ...(credential.issuer === undefined ? [] : ["--issuer", credential.issuer]),
-        ],
-        redact: [],
-      };
-    case "AppleId":
-      // notarytool supports native password flags, not altool's environment references.
-      return {
-        args: [
-          "--apple-id",
-          credential.appleId,
-          "--team-id",
-          credential.teamId,
-          "--password",
-          Redacted.value(credential.password),
-        ],
-        redact: [credential.password],
-      };
-  }
-};
+const credentialArgs = (credential: Credential): ReadonlyArray<CommandLine.Word> =>
+  Match.value(credential).pipe(
+    Match.tagsExhaustive({
+      Keychain: (keychain) => [
+        "--keychain-profile",
+        keychain.profile,
+        ...(keychain.keychain === undefined ? [] : ["--keychain", keychain.keychain]),
+      ],
+      ApiKey: (apiKey) => [
+        "--key",
+        apiKey.keyFile,
+        "--key-id",
+        apiKey.keyId,
+        ...(apiKey.issuer === undefined ? [] : ["--issuer", apiKey.issuer]),
+      ],
+      AppleId: (appleId) => [
+        // notarytool supports native password flags; Effect 4.2 keeps Redacted args redacted until OS spawn.
+        "--apple-id",
+        appleId.appleId,
+        "--team-id",
+        appleId.teamId,
+        "--password",
+        appleId.password,
+      ],
+    }),
+  );
 
 export interface Options {
   /** Explicit native notarytool path. Otherwise xcrun is resolved once. */
@@ -115,43 +103,54 @@ export class Notarytool extends Context.Service<Notarytool>()("effect-build-appl
       input: SubmitInput | LookupInput,
       args: ReadonlyArray<string>,
       owned: ReadonlyArray<string>,
-    ) => {
-      const credential = credentials(input.credential);
-      const { env, redact } = Environment.reveal(input.env);
-      return tool.run(
+      hooks?: Tool.CallHooks,
+    ) =>
+      tool.run(
         ChildProcess.make(tool.executable, [
           ...prefix,
           ...args,
           ...(input.extraArgs ?? []),
-          ...credential.args,
+          ...credentialArgs(input.credential),
           ...owned,
-        ], { cwd: input.cwd, env, extendEnv: input.extendEnv, stdin: "ignore" }),
-        tool.text({ maxBytes: 1024 * 1024 }),
-        { redact: [...credential.redact, ...redact] },
+        ], {
+          cwd: input.cwd,
+          env: input.env === undefined ? undefined : { ...input.env },
+          extendEnv: input.extendEnv,
+          stdin: "ignore",
+        }),
+        tool.text({ maxBytes: "1 MiB" }),
+        hooks,
       );
-    };
-    const report = (input: SubmitInput | LookupInput, args: ReadonlyArray<string>) =>
-      notarytool(input, args, ["--output-format", "json"]);
+    const report = (input: SubmitInput | LookupInput, args: ReadonlyArray<string>, hooks?: Tool.CallHooks) =>
+      notarytool(input, args, ["--output-format", "json"], hooks);
     return {
       /** Uploads once and returns the native submission ID/status without waiting. */
-      submit: Effect.fn("Notarytool.submit")(function*(input: SubmitInput) {
-        return yield* tool.decode(Schema.fromJsonString(Submission))(yield* report(input, ["submit", input.path]));
-      }),
-      wait: Effect.fn("Notarytool.wait")(function*(input: WaitInput) {
-        return yield* tool.decode(Schema.fromJsonString(Status))(
-          yield* report(input, [
-            "wait",
-            input.id,
-            ...(input.timeout === undefined ? [] : ["--timeout", input.timeout]),
-          ]),
+      submit: Effect.fn("Notarytool.submit")(function*(input: SubmitInput, hooks?: Tool.CallHooks) {
+        return yield* tool.decode(Schema.fromJsonString(Submission))(
+          yield* report(input, ["submit", input.path], hooks),
         );
       }),
-      info: Effect.fn("Notarytool.info")(function*(input: LookupInput) {
-        return yield* tool.decode(Schema.fromJsonString(Status))(yield* report(input, ["info", input.id]));
+      wait: Effect.fn("Notarytool.wait")(function*(input: WaitInput, hooks?: Tool.CallHooks) {
+        return yield* tool.decode(Schema.fromJsonString(Status))(
+          yield* report(
+            input,
+            [
+              "wait",
+              input.id,
+              ...(input.timeout === undefined ? [] : ["--timeout", input.timeout]),
+            ],
+            hooks,
+          ),
+        );
+      }),
+      info: Effect.fn("Notarytool.info")(function*(input: LookupInput, hooks?: Tool.CallHooks) {
+        return yield* tool.decode(Schema.fromJsonString(Status))(yield* report(input, ["info", input.id], hooks));
       }),
       /** Keeps the native JSON log structure, including every issue. The log is JSON without a format flag. */
-      log: Effect.fn("Notarytool.log")(function*(input: LookupInput) {
-        return yield* tool.decode(Schema.fromJsonString(Schema.Json))(yield* notarytool(input, ["log", input.id], []));
+      log: Effect.fn("Notarytool.log")(function*(input: LookupInput, hooks?: Tool.CallHooks) {
+        return yield* tool.decode(Schema.fromJsonString(Schema.Json))(
+          yield* notarytool(input, ["log", input.id], [], hooks),
+        );
       }),
     };
   }),

@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.10.0
+
+Effect **4.2.0** alignment, new `git` and `npm` bindings, expanded packaging/publishing helpers,
+and a first-class **Alchemy v2** provider package (`effect-build-alchemy`). All twelve packages
+move together to `0.10.0` with `"effect": "~4.2.0"`.
+
+- **Core (`effect-build`):**
+  - `Tool`: added `TimedOut` reason (`ToolErrorReason` now has 6 reasons), `Tool.Defaults`
+    (`Context.Reference` for `stderrTailBytes`, `killGracePeriod`, `defaultTimeout`), `CallHooks`
+    (`timeout`, redacted `onStdoutLine`, redacted `onStderrLine`) enforced in both `run` and
+    `stream`, automatic extraction of native `Redacted` args & env vars from `ChildProcess.Command`,
+    `Tool.display` (over `CommandLine.display`), `ByteSize.Input` limits on `text`/`lines`,
+    `effect/SemVer` + `effect/SemVerRange` version probing (exposing `tool.version`), and
+    `ErrorReporter` + `Redactable` metadata on errors.
+  - `Atomic`: added `Atomic.exclusiveDirectory` with exclusive reservation, sibling staging,
+    emptiness + reservation identity checks, `Occupied` vs `Io` reasons, and interruption cleanup.
+  - `Digest`: added branded `Sha256Hex`, `Sha512Hex`, and `SriIntegrity` schemas; streaming
+    `Digest.file(path, algorithm)`, `sha512`, `sriSha512`, `verifySha512`, and `verifySriSha512`.
+  - `Executable`, `Environment`, `Layout`: adopted `Bytes.Equivalence`, native `Redacted` env
+    values in `Environment.scrub`, branded `PortablePath` schema, and `ErrorReporter` metadata.
+- **Bindings:**
+  - All existing bindings forward `Tool.CallHooks`, preserve `Redacted` args & env natively in
+    `ChildProcess.make`, and use `SemVerRange` probes where applicable (`Bun`, `NodeSea`).
+  - Added `Bun.pack` (`effect-build-bun`) returning schema-backed `PackedArchive` with streaming
+    SHA-512 SRI integrity.
+  - Added `Python.publish` (`effect-build-python`) wrapping `uv publish` with trusted publishing
+    and redacted token/password handling.
+  - New pure-Effect packages: **`effect-build-git`** (`Git` service: `inspect`, `clone`, `fetch`,
+    `commit`, `push`, `tag`) and **`effect-build-npm`** (`Npm` service: `pack`, `viewIntegrity`,
+    `publish`).
+- **Alchemy v2 integration (`effect-build-alchemy`):**
+  - First-class Alchemy v2 provider package (`alchemy` peer dependency `^2.0.0-beta.88`, zero
+    Alchemy dependency in core or any pure binding).
+  - Exports `Providers`, `providers(options?)`, `declarable`, `EffectBuildError` (with Alchemy
+    `UserFacingError` + Effect `ErrorReporter`), and nine lazy-resolving resources: `BunBinary`,
+    `BunBundle`, `DenoBinary`, `NodeSeaBinary`, `PythonDistributions`, `NfpmPackage`,
+    `SbomDocument`, `MacOSSigned`, and `WindowsSigned` (with optional `outfile` for non-mutating
+    composition via `Atomic.file`).
+  - Added the typechecked [Alchemy build example](examples/alchemy-build/alchemy.run.ts).
+
 ## 0.9.0
 
 Breaking release: native tools are ordinary Effect `Context.Service` bindings. Construct a

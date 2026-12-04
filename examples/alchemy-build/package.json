@@ -1,0 +1,10 @@
+{
+  "name": "@effect-build/example-alchemy-build",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.0",
+    "effect-build-alchemy": "workspace:*"
+  }
+}

@@ -1,8 +1,9 @@
-import type { Config } from "effect";
-import { Config as C, Context, Effect, Layer, Path, Redacted, Sink } from "effect";
-import * as Environment from "effect-build/Environment";
+import type { Config, Redacted } from "effect";
+import { Config as C, Context, Effect, Layer, Match, Path, Sink } from "effect";
+import type * as Environment from "effect-build/Environment";
 import * as Tool from "effect-build/Tool";
 import { ChildProcess } from "effect/process";
+import type { CommandLine } from "effect/process";
 
 export type Credential =
   | {
@@ -27,7 +28,7 @@ export type Credential =
 interface Common {
   readonly path: string;
   readonly cwd?: string | undefined;
-  /** `Redacted` values are revealed only into the command and removed from failure diagnostics. */
+  /** `Redacted` values stay redacted in `ChildProcess` and are scrubbed from failure diagnostics and live taps. */
   readonly env?: Environment.Variables | undefined;
   readonly extendEnv?: boolean | undefined;
   readonly extraArgs?: ReadonlyArray<string> | undefined;
@@ -40,36 +41,32 @@ export interface SignInput extends Common {
 export type VerifyInput = Common;
 
 const credentials = (credential: Credential): {
-  readonly args: ReadonlyArray<string>;
-  readonly redact: ReadonlyArray<Redacted.Redacted<string>>;
-  readonly env?: Record<string, string> | undefined;
-} => {
-  switch (credential._tag) {
-    case "Pfx":
-      return {
+  readonly args: ReadonlyArray<CommandLine.Word>;
+  readonly env?: Environment.Variables | undefined;
+} =>
+  Match.value(credential).pipe(
+    Match.tagsExhaustive({
+      Pfx: (pfx) => ({
         args: [
           "/f",
-          credential.file,
-          ...(credential.password === undefined ? [] : ["/p", Redacted.value(credential.password)]),
+          pfx.file,
+          ...(pfx.password === undefined ? [] : ["/p", pfx.password]),
         ],
-        redact: credential.password === undefined ? [] : [credential.password],
-      };
-    case "Store":
-      return {
+      }),
+      Store: (store) => ({
         args: [
-          ...(credential.machine === true ? ["/sm"] : []),
-          ...(credential.name === undefined ? [] : ["/s", credential.name]),
+          ...(store.machine === true ? ["/sm"] : []),
+          ...(store.name === undefined ? [] : ["/s", store.name]),
           "/sha1",
-          credential.thumbprint,
+          store.thumbprint,
         ],
-        redact: [],
-      };
-    case "TrustedSigning": {
-      const { env, redact } = Environment.reveal(credential.env);
-      return { args: ["/dlib", credential.library, "/dmdf", credential.metadata], redact, env };
-    }
-  }
-};
+      }),
+      TrustedSigning: (trusted) => ({
+        args: ["/dlib", trusted.library, "/dmdf", trusted.metadata],
+        env: trusted.env,
+      }),
+    }),
+  );
 
 export interface Options {
   readonly executable?: string | undefined;
@@ -82,9 +79,9 @@ export class SignTool extends Context.Service<SignTool>()("effect-build-windows/
     const path = yield* Path.Path;
     return {
       /** Signs a native file in place. Timestamping and verification are caller choices. */
-      sign: Effect.fn("SignTool.sign")(function*(input: SignInput) {
+      sign: Effect.fn("SignTool.sign")(function*(input: SignInput, hooks?: Tool.CallHooks) {
         const credential = credentials(input.credential);
-        const { env, redact } = Environment.reveal(input.env);
+        const env = input.env === undefined ? undefined : { ...input.env };
         const destination = path.resolve(input.cwd ?? ".", input.path);
         yield* tool.run(
           ChildProcess.make(tool.executable, [
@@ -104,12 +101,11 @@ export class SignTool extends Context.Service<SignTool>()("effect-build-windows/
             stdin: "ignore",
           }),
           Sink.drain,
-          { redact: [...credential.redact, ...redact] },
+          hooks,
         );
         return destination;
       }),
-      verify: Effect.fn("SignTool.verify")(function*(input: VerifyInput) {
-        const { env, redact } = Environment.reveal(input.env);
+      verify: Effect.fn("SignTool.verify")(function*(input: VerifyInput, hooks?: Tool.CallHooks) {
         yield* tool.run(
           ChildProcess.make(tool.executable, [
             "verify",
@@ -117,9 +113,14 @@ export class SignTool extends Context.Service<SignTool>()("effect-build-windows/
             "/pa",
             "/all",
             path.resolve(input.cwd ?? ".", input.path),
-          ], { cwd: input.cwd, env, extendEnv: input.extendEnv, stdin: "ignore" }),
+          ], {
+            cwd: input.cwd,
+            env: input.env === undefined ? undefined : { ...input.env },
+            extendEnv: input.extendEnv,
+            stdin: "ignore",
+          }),
           Sink.drain,
-          { redact },
+          hooks,
         );
       }),
     };
