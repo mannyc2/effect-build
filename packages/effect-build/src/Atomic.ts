@@ -190,35 +190,45 @@ export const exclusiveDirectory: {
           ),
           Effect.fnUntraced(function*(staging) {
             const value = yield* produce(staging);
+            const occupied = (cause: unknown) =>
+              AtomicError.make({ destination: final, step: "commit", reason: "Occupied", cause });
             const current = yield* fs.stat(final).pipe(
-              Effect.catchReason(
-                "PlatformError",
-                "NotFound",
-                (_reason, cause) => AtomicError.make({ destination: final, step: "commit", reason: "Occupied", cause }),
-              ),
+              Effect.catchReason("PlatformError", "NotFound", (_reason, cause) => occupied(cause)),
               Effect.mapError((error) => error._tag === "AtomicError" ? error : ioFailure("commit")(error)),
             );
             const existing = yield* fs.readDirectory(final).pipe(Effect.mapError(ioFailure("commit")));
             if (!sameReservation(current, reservation) || existing.length > 0) {
-              return yield* AtomicError.make({
-                destination: final,
-                step: "commit",
-                reason: "Occupied",
-                cause: undefined,
-              });
+              return yield* occupied(undefined);
+            }
+            // Windows MoveFileEx rejects renaming a directory onto any existing directory (even empty) with EPERM.
+            // Remove the verified empty reservation with non-recursive remove (`rmdir`) immediately before rename.
+            if (path.sep === "\\") {
+              yield* fs.remove(final).pipe(
+                Effect.catchReason("PlatformError", "NotFound", (_reason, cause) => occupied(cause)),
+                Effect.catchReason("PlatformError", "DirectoryNotEmpty", (_reason, cause) => occupied(cause)),
+                Effect.mapError((error) => error._tag === "AtomicError" ? error : ioFailure("commit")(error)),
+              );
             }
             yield* fs.rename(staging, final).pipe(
-              Effect.catchReason(
-                "PlatformError",
-                "AlreadyExists",
-                (_reason, cause) => AtomicError.make({ destination: final, step: "commit", reason: "Occupied", cause }),
+              Effect.catchReason("PlatformError", "AlreadyExists", (_reason, cause) => occupied(cause)),
+              Effect.catchReason("PlatformError", "DirectoryNotEmpty", (_reason, cause) => occupied(cause)),
+              Effect.catchIf(
+                (error) =>
+                  error._tag === "PlatformError"
+                  && error.reason._tag === "PermissionDenied"
+                  && path.sep === "\\",
+                (cause) =>
+                  fs.exists(final).pipe(
+                    Effect.mapError(ioFailure("commit")),
+                    Effect.flatMap((exists) => Effect.fail(exists ? occupied(cause) : ioFailure("commit")(cause))),
+                  ),
               ),
               Effect.catchIf(
                 (error) =>
                   error._tag === "PlatformError"
                   && Predicate.hasProperty(error.cause, "code")
                   && (error.cause.code === "ENOTEMPTY" || error.cause.code === "EEXIST"),
-                (cause) => AtomicError.make({ destination: final, step: "commit", reason: "Occupied", cause }),
+                (cause) => occupied(cause),
               ),
               Effect.mapError((error) => error._tag === "AtomicError" ? error : ioFailure("commit")(error)),
             );
@@ -240,7 +250,7 @@ export const exclusiveDirectory: {
           if (current !== undefined && sameReservation(current, reservation)) {
             const entries = yield* fs.readDirectory(final);
             if (entries.length === 0) {
-              yield* fs.remove(final, { recursive: true });
+              yield* fs.remove(final);
             }
           }
         },

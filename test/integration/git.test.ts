@@ -41,7 +41,13 @@ it.live(
           authorName: "Test User",
           authorEmail: "test@example.com",
         });
-        yield* git.tag({ directory: work, name: "v0.1.0", message: "v0.1.0" });
+        yield* git.tag({
+          directory: work,
+          name: "v0.1.0",
+          message: "v0.1.0",
+          authorName: "Test User",
+          authorEmail: "test@example.com",
+        });
         yield* git.push({ directory: work, remote: "origin", refspecs: ["main", "v0.1.0"] });
 
         const info = yield* git.inspect({ directory: work });

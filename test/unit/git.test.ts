@@ -117,7 +117,13 @@ it.effect("Git clone, fetch, commit, tag, and push render native flags and keep 
       authorEmail: "bot@example.com",
     });
     assert.strictEqual(commit, sha);
-    yield* git.tag({ directory: "checkout", name: "v1.0.0", message: "Release v1.0.0" });
+    yield* git.tag({
+      directory: "checkout",
+      name: "v1.0.0",
+      message: "Release v1.0.0",
+      authorName: "Release Bot",
+      authorEmail: "bot@example.com",
+    });
     yield* git.push({ directory: "checkout", remote: "origin", refspecs: ["HEAD:main"], atomic: true });
 
     const error = yield* Effect.flip(git.clone({ url: secretUrl, directory: "bad", bare: true }));
@@ -130,7 +136,17 @@ it.effect("Git clone, fetch, commit, tag, and push render native flags and keep 
       ["add", "--", "Formula/app.rb"],
       ["-c", "user.name=Release Bot", "-c", "user.email=bot@example.com", "commit", "-m", "release 1.0.0"],
       ["rev-parse", "--verify", "HEAD"],
-      ["tag", "-a", "-m", "Release v1.0.0", "v1.0.0"],
+      [
+        "-c",
+        "user.name=Release Bot",
+        "-c",
+        "user.email=bot@example.com",
+        "tag",
+        "-a",
+        "-m",
+        "Release v1.0.0",
+        "v1.0.0",
+      ],
       ["push", "--atomic", "origin", "HEAD:main"],
     ]);
   }));

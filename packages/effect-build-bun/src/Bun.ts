@@ -144,6 +144,7 @@ export class Bun extends Context.Service<Bun>()("effect-build-bun/Bun", {
         const filename = `${metadata.name.replace(/^@/u, "").replace("/", "-")}-${versionString}.tgz`;
         const outfile = path.join(outdir, filename);
         yield* fs.makeDirectory(outdir, { recursive: true });
+        const canonicalOutfile = path.join(yield* fs.realPath(outdir), filename);
         const stdout = yield* tool.run(
           ChildProcess.make(
             tool.executable,
@@ -158,8 +159,11 @@ export class Bun extends Context.Service<Bun>()("effect-build-bun/Bun", {
           tool.text({ maxBytes: "4 KiB" }),
           hooks,
         );
-        yield* tool.decode(Schema.Literal(outfile))(stdout.trim());
-        yield* tool.decode(Schema.Literal(outfile))(yield* fs.realPath(outfile));
+        const expectedStdout = outfile === canonicalOutfile
+          ? Schema.Literal(outfile)
+          : Schema.Literals([outfile, canonicalOutfile]);
+        yield* tool.decode(expectedStdout)(stdout.trim());
+        yield* tool.decode(Schema.Literal(canonicalOutfile))(yield* fs.realPath(outfile));
         const info = yield* fs.stat(outfile);
         const file = yield* tool.decode(PackedFile)({
           type: info.type,

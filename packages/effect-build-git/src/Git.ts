@@ -78,7 +78,17 @@ export interface TagInput extends Common {
   /** When set, creates an annotated tag (`-a -m`); otherwise creates a lightweight tag. */
   readonly message?: string | undefined;
   readonly force?: boolean | undefined;
+  readonly authorName?: string | undefined;
+  readonly authorEmail?: string | undefined;
 }
+
+const identityArgs = (input: {
+  readonly authorName?: string | undefined;
+  readonly authorEmail?: string | undefined;
+}): ReadonlyArray<string> => [
+  ...(input.authorName === undefined ? [] : ["-c", `user.name=${input.authorName}`]),
+  ...(input.authorEmail === undefined ? [] : ["-c", `user.email=${input.authorEmail}`]),
+];
 
 export interface Options {
   readonly executable?: string | undefined;
@@ -192,12 +202,8 @@ export class Git extends Context.Service<Git>()("effect-build-git/Git", {
         if (input.paths !== undefined && input.paths.length > 0) {
           yield* runDrain(directory, ["add", "--", ...input.paths], input, hooks);
         }
-        const configArgs: Array<string> = [
-          ...(input.authorName === undefined ? [] : ["-c", `user.name=${input.authorName}`]),
-          ...(input.authorEmail === undefined ? [] : ["-c", `user.email=${input.authorEmail}`]),
-        ];
         const args: Array<CommandLine.Word> = [
-          ...configArgs,
+          ...identityArgs(input),
           "commit",
           ...(input.extraArgs ?? []),
           ...(input.allowEmpty === true ? ["--allow-empty"] : []),
@@ -227,6 +233,7 @@ export class Git extends Context.Service<Git>()("effect-build-git/Git", {
       tag: Effect.fn("Git.tag")(function*(input: TagInput, hooks?: Tool.CallHooks) {
         const directory = path.resolve(input.directory);
         const args: Array<CommandLine.Word> = [
+          ...identityArgs(input),
           "tag",
           ...(input.extraArgs ?? []),
           ...(input.force === true ? ["--force"] : []),
