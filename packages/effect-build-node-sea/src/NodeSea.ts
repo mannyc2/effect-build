@@ -1,5 +1,5 @@
 import type { Config } from "effect";
-import { Config as C, Context, Effect, FileSystem, Layer, Path, Schema, Sink } from "effect";
+import { Config as C, Context, Effect, ErrorReporter, FileSystem, Layer, Path, Schema, Sink } from "effect";
 import { Atomic, Executable, Tool } from "effect-build";
 import { ChildProcess } from "effect/process";
 
@@ -8,6 +8,10 @@ export class NodeSeaError extends Schema.TaggedError<NodeSeaError>()("NodeSeaErr
   step: Schema.Literals(["prepare", "cleanup"]),
   cause: Schema.Defect(),
 }) {
+  override readonly [ErrorReporter.severity] = "Error" as const;
+  override get [ErrorReporter.attributes](): Readonly<Record<string, unknown>> {
+    return { step: this.step };
+  }
   override get message(): string {
     return `Node SEA ${this.step} failed`;
   }
@@ -50,8 +54,7 @@ export class NodeSea extends Context.Service<NodeSea>()("effect-build-node-sea/N
       mapCommand: options.mapCommand,
       version: {
         args: ["--version"],
-        tested: "26.7.x",
-        isTested: (output) => output.trim().startsWith("v26.7."),
+        range: "26.7.x",
       },
     });
     const base = options.baseExecutable ?? tool.executable;
@@ -61,7 +64,7 @@ export class NodeSea extends Context.Service<NodeSea>()("effect-build-node-sea/N
     const prepareFailure = (cause: unknown) => NodeSeaError.make({ step: "prepare", cause });
 
     const assemble = Effect.fn("NodeSea.assemble")(
-      function*(input: AssembleInput) {
+      function*(input: AssembleInput, hooks?: Tool.CallHooks) {
         const cwd = path.resolve(input.cwd ?? ".");
         const requested = path.resolve(cwd, input.outfile);
         const outfile = path.sep === "\\" && !requested.toLowerCase().endsWith(".exe")
@@ -78,6 +81,7 @@ export class NodeSea extends Context.Service<NodeSea>()("effect-build-node-sea/N
               yield* tool.run(
                 ChildProcess.make(tool.executable, ["--check", main], { cwd, stdin: "ignore" }),
                 Sink.drain,
+                hooks,
               );
               const config = yield* Schema.encodeEffect(SeaConfig)({
                 main,
@@ -96,6 +100,7 @@ export class NodeSea extends Context.Service<NodeSea>()("effect-build-node-sea/N
               yield* tool.run(
                 ChildProcess.make(tool.executable, ["--build-sea", configFile], { cwd, stdin: "ignore" }),
                 Sink.drain,
+                hooks,
               );
             }),
             (directory) =>

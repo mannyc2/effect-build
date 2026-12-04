@@ -25,9 +25,10 @@ it.effect("SignTool uses native PFX flags and leaves verification explicit", () 
         )),
       ),
     );
+    const password = Redacted.make("password");
     const file = yield* signtool.sign({
       path: "app.exe",
-      credential: { _tag: "Pfx", file: "cert.pfx", password: Redacted.make("password") },
+      credential: { _tag: "Pfx", file: "cert.pfx", password },
       timestampUrl: "https://timestamp.example.com",
       description: "Application",
     });
@@ -45,7 +46,7 @@ it.effect("SignTool uses native PFX flags and leaves verification explicit", () 
       "/f",
       "cert.pfx",
       "/p",
-      "password",
+      password,
       file,
     ]]);
     yield* signtool.verify({ path: file });
@@ -107,13 +108,14 @@ it.effect("SignTool store and Trusted Signing credentials use native options", (
       path: "app.exe",
       credential: { _tag: "Store", thumbprint: "certificate", name: "My", machine: true },
     });
+    const azureSecret = Redacted.make("azure-secret");
     yield* signtool.sign({
       path: "app.msix",
       credential: {
         _tag: "TrustedSigning",
         library: "Azure.CodeSigning.Dlib.dll",
         metadata: "metadata.json",
-        env: { AZURE_CLIENT_SECRET: Redacted.make("azure-secret") },
+        env: { AZURE_CLIENT_SECRET: azureSecret },
       },
       env: { AZURE_CLIENT_ID: "client" },
       extendEnv: true,
@@ -137,7 +139,7 @@ it.effect("SignTool store and Trusted Signing credentials use native options", (
       "/dmdf",
       "metadata.json",
     ]);
-    assert.deepStrictEqual(environments[1], { AZURE_CLIENT_ID: "client", AZURE_CLIENT_SECRET: "azure-secret" });
+    assert.deepStrictEqual(environments[1], { AZURE_CLIENT_ID: "client", AZURE_CLIENT_SECRET: azureSecret });
   }));
 
 it.effect("SignTool credential variables join the caller's environment choice", () =>
@@ -159,16 +161,18 @@ it.effect("SignTool credential variables join the caller's environment choice", 
         )),
       ),
     );
+    const azureSecret = Redacted.make("azure-secret");
+    const clientSecret = Redacted.make("client");
     const credential = {
       _tag: "TrustedSigning",
       library: "Azure.CodeSigning.Dlib.dll",
       metadata: "metadata.json",
-      env: { AZURE_CLIENT_SECRET: Redacted.make("azure-secret") },
+      env: { AZURE_CLIENT_SECRET: azureSecret },
     } as const;
     yield* signtool.sign({ path: "app.exe", credential });
-    yield* signtool.sign({ path: "app.exe", credential, env: { AZURE_CLIENT_ID: Redacted.make("client") } });
+    yield* signtool.sign({ path: "app.exe", credential, env: { AZURE_CLIENT_ID: clientSecret } });
     assert.deepStrictEqual(options, [
-      { env: { AZURE_CLIENT_SECRET: "azure-secret" }, extendEnv: true },
-      { env: { AZURE_CLIENT_ID: "client", AZURE_CLIENT_SECRET: "azure-secret" }, extendEnv: undefined },
+      { env: { AZURE_CLIENT_SECRET: azureSecret }, extendEnv: true },
+      { env: { AZURE_CLIENT_ID: clientSecret, AZURE_CLIENT_SECRET: azureSecret }, extendEnv: undefined },
     ]);
   }));

@@ -1,7 +1,7 @@
 import type { Config } from "effect";
 import { Config as C, Context, Effect, Layer, Path, Sink } from "effect";
 import * as Atomic from "effect-build/Atomic";
-import * as Environment from "effect-build/Environment";
+import type * as Environment from "effect-build/Environment";
 import * as Tool from "effect-build/Tool";
 import { ChildProcess } from "effect/process";
 
@@ -13,7 +13,7 @@ export interface PackageInput {
   readonly format: Format;
   readonly outfile: string;
   readonly cwd?: string | undefined;
-  /** `Redacted` values are revealed only into the command and removed from failure diagnostics. */
+  /** `Redacted` values stay redacted in `ChildProcess` and are scrubbed from failure diagnostics and live taps. */
   readonly env?: Environment.Variables | undefined;
   readonly extendEnv?: boolean | undefined;
   readonly extraArgs?: ReadonlyArray<string> | undefined;
@@ -32,9 +32,8 @@ export class Nfpm extends Context.Service<Nfpm>()("effect-build-nfpm/Nfpm", {
     const platform = yield* Atomic.context;
     return {
       /** Packages the native configuration and returns its absolute output path. */
-      package: Effect.fn("Nfpm.package")(function*(input: PackageInput) {
+      package: Effect.fn("Nfpm.package")(function*(input: PackageInput, hooks?: Tool.CallHooks) {
         const outfile = path.resolve(input.cwd ?? ".", input.outfile);
-        const { env, redact } = Environment.reveal(input.env);
         const produce = (out: string) =>
           tool.run(
             ChildProcess.make(tool.executable, [
@@ -46,9 +45,14 @@ export class Nfpm extends Context.Service<Nfpm>()("effect-build-nfpm/Nfpm", {
               input.format,
               "--target",
               out,
-            ], { cwd: input.cwd, env, extendEnv: input.extendEnv, stdin: "ignore" }),
+            ], {
+              cwd: input.cwd,
+              env: input.env === undefined ? undefined : { ...input.env },
+              extendEnv: input.extendEnv,
+              stdin: "ignore",
+            }),
             Sink.drain,
-            { redact },
+            hooks,
           );
         if (input.atomic === true) return yield* Atomic.file(outfile, produce);
         yield* produce(outfile);

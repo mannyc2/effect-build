@@ -218,8 +218,7 @@ layer(native, { excludeTestServices: true })("Tool with real Node processes", (i
         executable: process.execPath,
         version: {
           args: ["-e", "process.stdin.resume();process.stdin.on('end',()=>process.stdout.write('1.0'))"],
-          tested: "1.x",
-          isTested: (output) => output === "1.0",
+          range: "1.x",
         },
       }).pipe(
         // oxlint-disable-next-line effecttsgo/strict-effect-provide -- This test observes the one construction's warnings.

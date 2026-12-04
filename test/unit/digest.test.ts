@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { assert, it } from "@effect/vitest";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, Schema } from "effect";
+import { Digest as CryptoDigest } from "effect/crypto";
 import * as Digest from "../../packages/effect-build/src/Digest.ts";
 
 it.layer(NodeServices.layer)("optional digests", (it) => {
@@ -72,5 +73,35 @@ it.layer(NodeServices.layer)("optional digests", (it) => {
       const error = yield* Digest.sha256("/does-not-exist/effect-build").pipe(Effect.flip);
       assert.deepInclude(error, { _tag: "DigestError", path: "/does-not-exist/effect-build" });
       assert.strictEqual(error.reason._tag, "Read");
+    }));
+
+  it.effect("computes and verifies streaming SHA-512, SRI SHA-512, and CryptoDigest.Algorithm digests", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const file = path.join(root, "abc");
+      yield* fs.writeFileString(file, "abc");
+      const raw512 = yield* Digest.file(file, CryptoDigest.sha512);
+      assert.strictEqual(raw512.byteLength, 64);
+      const hex512 = yield* Digest.sha512(file);
+      assert.strictEqual(
+        hex512,
+        "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
+      );
+      const sri = yield* Digest.sriSha512(file);
+      assert.strictEqual(
+        sri,
+        "sha512-3a81oZNherrMQXNJriBBMRLm+k6JqX6iCp7u5ktV05ohkpkqJ0/BqDa6PCOj/uu9RU1EI2Q86A4qmslPpUyknw==",
+      );
+      yield* Digest.verifySha512(file, hex512);
+      yield* Digest.verifySriSha512(file, sri);
+      const mismatch = yield* Digest.verifySriSha512("sha512-wrong==")(file).pipe(Effect.flip);
+      assert.strictEqual(mismatch.reason._tag, "Mismatch");
+      assert.isTrue(Schema.is(Digest.Sha256Hex)("a".repeat(64)));
+      assert.isFalse(Schema.is(Digest.Sha256Hex)("not-hex"));
+      assert.isTrue(Schema.is(Digest.Sha512Hex)(hex512));
+      assert.isTrue(Schema.is(Digest.SriIntegrity)(sri));
+      assert.isFalse(Schema.is(Digest.SriIntegrity)("md5-abc="));
     }));
 });

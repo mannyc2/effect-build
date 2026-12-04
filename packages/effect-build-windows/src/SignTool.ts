@@ -1,8 +1,9 @@
-import type { Config } from "effect";
-import { Config as C, Context, Effect, Layer, Path, Redacted, Sink } from "effect";
-import * as Environment from "effect-build/Environment";
+import type { Config, Redacted } from "effect";
+import { Config as C, Context, Effect, Layer, Path, Sink } from "effect";
+import type * as Environment from "effect-build/Environment";
 import * as Tool from "effect-build/Tool";
 import { ChildProcess } from "effect/process";
+import type { CommandLine } from "effect/process";
 
 export type Credential =
   | {
@@ -27,7 +28,7 @@ export type Credential =
 interface Common {
   readonly path: string;
   readonly cwd?: string | undefined;
-  /** `Redacted` values are revealed only into the command and removed from failure diagnostics. */
+  /** `Redacted` values stay redacted in `ChildProcess` and are scrubbed from failure diagnostics and live taps. */
   readonly env?: Environment.Variables | undefined;
   readonly extendEnv?: boolean | undefined;
   readonly extraArgs?: ReadonlyArray<string> | undefined;
@@ -40,9 +41,8 @@ export interface SignInput extends Common {
 export type VerifyInput = Common;
 
 const credentials = (credential: Credential): {
-  readonly args: ReadonlyArray<string>;
-  readonly redact: ReadonlyArray<Redacted.Redacted<string>>;
-  readonly env?: Record<string, string> | undefined;
+  readonly args: ReadonlyArray<CommandLine.Word>;
+  readonly env?: Environment.Variables | undefined;
 } => {
   switch (credential._tag) {
     case "Pfx":
@@ -50,9 +50,8 @@ const credentials = (credential: Credential): {
         args: [
           "/f",
           credential.file,
-          ...(credential.password === undefined ? [] : ["/p", Redacted.value(credential.password)]),
+          ...(credential.password === undefined ? [] : ["/p", credential.password]),
         ],
-        redact: credential.password === undefined ? [] : [credential.password],
       };
     case "Store":
       return {
@@ -62,12 +61,12 @@ const credentials = (credential: Credential): {
           "/sha1",
           credential.thumbprint,
         ],
-        redact: [],
       };
-    case "TrustedSigning": {
-      const { env, redact } = Environment.reveal(credential.env);
-      return { args: ["/dlib", credential.library, "/dmdf", credential.metadata], redact, env };
-    }
+    case "TrustedSigning":
+      return {
+        args: ["/dlib", credential.library, "/dmdf", credential.metadata],
+        env: credential.env,
+      };
   }
 };
 
@@ -82,9 +81,9 @@ export class SignTool extends Context.Service<SignTool>()("effect-build-windows/
     const path = yield* Path.Path;
     return {
       /** Signs a native file in place. Timestamping and verification are caller choices. */
-      sign: Effect.fn("SignTool.sign")(function*(input: SignInput) {
+      sign: Effect.fn("SignTool.sign")(function*(input: SignInput, hooks?: Tool.CallHooks) {
         const credential = credentials(input.credential);
-        const { env, redact } = Environment.reveal(input.env);
+        const env = input.env === undefined ? undefined : { ...input.env };
         const destination = path.resolve(input.cwd ?? ".", input.path);
         yield* tool.run(
           ChildProcess.make(tool.executable, [
@@ -104,12 +103,11 @@ export class SignTool extends Context.Service<SignTool>()("effect-build-windows/
             stdin: "ignore",
           }),
           Sink.drain,
-          { redact: [...credential.redact, ...redact] },
+          hooks,
         );
         return destination;
       }),
-      verify: Effect.fn("SignTool.verify")(function*(input: VerifyInput) {
-        const { env, redact } = Environment.reveal(input.env);
+      verify: Effect.fn("SignTool.verify")(function*(input: VerifyInput, hooks?: Tool.CallHooks) {
         yield* tool.run(
           ChildProcess.make(tool.executable, [
             "verify",
@@ -117,9 +115,14 @@ export class SignTool extends Context.Service<SignTool>()("effect-build-windows/
             "/pa",
             "/all",
             path.resolve(input.cwd ?? ".", input.path),
-          ], { cwd: input.cwd, env, extendEnv: input.extendEnv, stdin: "ignore" }),
+          ], {
+            cwd: input.cwd,
+            env: input.env === undefined ? undefined : { ...input.env },
+            extendEnv: input.extendEnv,
+            stdin: "ignore",
+          }),
           Sink.drain,
-          { redact },
+          hooks,
         );
       }),
     };

@@ -128,8 +128,9 @@ it.effect("notarytool wait returns a rejected status for application policy", ()
     assert.strictEqual(result.status, "Invalid");
   }));
 
-it.effect("notarytool removes a Redacted native password from failed diagnostics", () =>
+it.effect("notarytool keeps a Redacted native password redacted and scrubs failed diagnostics", () =>
   Effect.gen(function*() {
+    const password = Redacted.make("secret-token");
     const notary = yield* Notarytool.make({ executable: "notarytool" }).pipe(
       Effect.provideContext(
         yield* Layer.build(Layer.mergeAll(
@@ -145,7 +146,7 @@ it.effect("notarytool removes a Redacted native password from failed diagnostics
                   "--team-id",
                   "TEAM",
                   "--password",
-                  "secret-token",
+                  password,
                   "--output-format",
                   "json",
                 ]);
@@ -168,7 +169,7 @@ it.effect("notarytool removes a Redacted native password from failed diagnostics
           _tag: "AppleId",
           appleId: "user@example.com",
           teamId: "TEAM",
-          password: Redacted.make("secret-token"),
+          password,
         },
       }),
     );

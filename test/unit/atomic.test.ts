@@ -166,4 +166,76 @@ it.layer(NodeServices.layer)("optional publication", (it) => {
       assert.strictEqual(yield* Atomic.directory(destination, () => Effect.void), destination);
       assert.deepStrictEqual(yield* fs.readDirectory(destination), []);
     }));
+
+  it.effect("exclusiveDirectory commits in one rename and rejects already-existing destinations", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = path.resolve(yield* fs.makeTempDirectoryScoped());
+      const destination = path.join(root, "candidate");
+      const committed = yield* Atomic.exclusiveDirectory(
+        destination,
+        Effect.fnUntraced(function*(staging) {
+          yield* fs.writeFileString(path.join(staging, "manifest.json"), '{"ok":true}');
+          return { count: 1 };
+        }),
+      );
+      assert.strictEqual(committed.directory, destination);
+      assert.deepStrictEqual(committed.value, { count: 1 });
+      assert.strictEqual(yield* fs.readFileString(path.join(destination, "manifest.json")), '{"ok":true}');
+      assert.deepStrictEqual(yield* fs.readDirectory(root), ["candidate"]);
+
+      const occupied = yield* Atomic.exclusiveDirectory(destination, () => Effect.succeed("should not run")).pipe(
+        Effect.flip,
+      );
+      assert.deepInclude(occupied, { _tag: "AtomicError", destination, step: "reserve", reason: "Occupied" });
+      assert.strictEqual(yield* fs.readFileString(path.join(destination, "manifest.json")), '{"ok":true}');
+    }));
+
+  it.effect("exclusiveDirectory removes staging and reservation on failure or interruption", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = path.resolve(yield* fs.makeTempDirectoryScoped());
+      const failedTarget = path.join(root, "failed");
+      const failure = yield* Atomic.exclusiveDirectory(failedTarget, () => Effect.fail("boom")).pipe(Effect.flip);
+      assert.strictEqual(failure, "boom");
+      assert.isFalse(yield* fs.exists(failedTarget));
+      assert.deepStrictEqual(yield* fs.readDirectory(root), []);
+
+      const interruptedTarget = path.join(root, "interrupted");
+      const started = yield* Deferred.make<void>();
+      const fiber = yield* Atomic.exclusiveDirectory(
+        interruptedTarget,
+        Effect.fnUntraced(function*(staging) {
+          yield* fs.writeFileString(path.join(staging, "partial"), "unfinished");
+          yield* Deferred.succeed(started, undefined);
+          return yield* Effect.never;
+        }),
+      ).pipe(Effect.forkChild);
+      yield* Deferred.await(started);
+      yield* Fiber.interrupt(fiber);
+      assert.isFalse(yield* fs.exists(interruptedTarget));
+      assert.deepStrictEqual(yield* fs.readDirectory(root), []);
+    }));
+
+  it.effect("exclusiveDirectory fails with Occupied if the reservation is replaced before commit", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = path.resolve(yield* fs.makeTempDirectoryScoped());
+      const destination = path.join(root, "replaced");
+      const error = yield* Atomic.exclusiveDirectory(
+        destination,
+        Effect.fnUntraced(function*(staging) {
+          yield* fs.writeFileString(path.join(staging, "staged"), "new");
+          yield* fs.remove(destination, { recursive: true });
+          yield* fs.makeDirectory(destination);
+          yield* fs.writeFileString(path.join(destination, "other"), "kept");
+        }),
+      ).pipe(Effect.flip);
+      assert.deepInclude(error, { _tag: "AtomicError", destination, step: "commit", reason: "Occupied" });
+      assert.strictEqual(yield* fs.readFileString(path.join(destination, "other")), "kept");
+      assert.deepStrictEqual(yield* fs.readDirectory(root), ["replaced"]);
+    }));
 });

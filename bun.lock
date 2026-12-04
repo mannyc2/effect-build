@@ -17,8 +17,10 @@
         "effect-build-apple": "workspace:*",
         "effect-build-bun": "workspace:*",
         "effect-build-deno": "workspace:*",
+        "effect-build-git": "workspace:*",
         "effect-build-nfpm": "workspace:*",
         "effect-build-node-sea": "workspace:*",
+        "effect-build-npm": "workspace:*",
         "effect-build-python": "workspace:*",
         "effect-build-sbom": "workspace:*",
         "effect-build-windows": "workspace:*",
@@ -124,6 +126,19 @@
         "effect": "~4.2.0",
       },
     },
+    "packages/effect-build-git": {
+      "name": "effect-build-git",
+      "version": "0.10.0",
+      "dependencies": {
+        "effect-build": "workspace:^",
+      },
+      "devDependencies": {
+        "effect": "4.2.0",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
     "packages/effect-build-nfpm": {
       "name": "effect-build-nfpm",
       "version": "0.10.0",
@@ -139,6 +154,19 @@
     },
     "packages/effect-build-node-sea": {
       "name": "effect-build-node-sea",
+      "version": "0.10.0",
+      "dependencies": {
+        "effect-build": "workspace:^",
+      },
+      "devDependencies": {
+        "effect": "4.2.0",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.0",
+      },
+    },
+    "packages/effect-build-npm": {
+      "name": "effect-build-npm",
       "version": "0.10.0",
       "dependencies": {
         "effect-build": "workspace:^",
@@ -481,9 +509,13 @@
 
     "effect-build-deno": ["effect-build-deno@workspace:packages/effect-build-deno"],
 
+    "effect-build-git": ["effect-build-git@workspace:packages/effect-build-git"],
+
     "effect-build-nfpm": ["effect-build-nfpm@workspace:packages/effect-build-nfpm"],
 
     "effect-build-node-sea": ["effect-build-node-sea@workspace:packages/effect-build-node-sea"],
+
+    "effect-build-npm": ["effect-build-npm@workspace:packages/effect-build-npm"],
 
     "effect-build-python": ["effect-build-python@workspace:packages/effect-build-python"],
 
