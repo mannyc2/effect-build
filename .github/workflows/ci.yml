@@ -108,7 +108,9 @@ jobs:
           echo "EFFECT_BUILD_SYFT_BIN=$RUNNER_TEMP/syft" >> "$GITHUB_ENV"
       - run: bun run test:integration:bun
       - run: bun run test:integration:deno
+      - run: bun run test:integration:git
       - run: bun run test:integration:node-sea
+      - run: bun run test:integration:npm
       - run: bun run test:integration:python
       - run: bun run test:integration:nfpm
       - run: bun run test:integration:sbom
@@ -136,7 +138,7 @@ jobs:
           CONSUMER_NODE_TYPES: 24.13.3
 
   consumer-bun:
-    name: "Installed consumer (Effect 4.0.0, Bun 1.4.2, TypeScript 7)"
+    name: "Installed consumer (Effect 4.2.0, Bun 1.4.2, TypeScript 7)"
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -155,7 +157,7 @@ jobs:
         run: echo "EFFECT_BUILD_BUN=$(node scripts/install-provider-fixture.mjs bun 1.4.2)" >> "$GITHUB_ENV"
       - run: bun run test:consumer
         env:
-          CONSUMER_EFFECT: 4.0.0
+          CONSUMER_EFFECT: 4.2.0
           CONSUMER_TYPESCRIPT: 7.0.2
           CONSUMER_NODE_TYPES: 22.20.2
           CONSUMER_BUN_TYPES: 1.4.2
