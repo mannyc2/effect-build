@@ -29,9 +29,9 @@ const nativeHeaders: ReadonlyArray<Uint8Array> = [
 const pePrefix = Uint8Array.of(0x4d, 0x5a);
 
 const isNativeHeader = (header: Uint8Array): boolean =>
-  header.length === 4 &&
-  (nativeHeaders.some((candidate) => Bytes.Equivalence(header, candidate)) ||
-    Bytes.Equivalence(header.subarray(0, 2), pePrefix));
+  header.length === 4
+  && (nativeHeaders.some((candidate) => Bytes.Equivalence(header, candidate))
+    || Bytes.Equivalence(header.subarray(0, 2), pePrefix));
 
 /**
  * Checks only four native-header bytes; this does not establish the target or executable validity.

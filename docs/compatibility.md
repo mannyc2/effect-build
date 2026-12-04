@@ -1,8 +1,10 @@
 # Compatibility
 
-This describes the 0.9.0 API. All nine packages release together and are
-ESM-only. The source checkout pins Effect and platform packages to **4.0.0**; package peer
-ranges accept `>=4.0.0 <4.1.0`. Keep the chosen Effect and platform packages at one version.
+This describes the 0.10.0 API. All twelve packages release together and are
+ESM-only. The source checkout pins Effect and platform packages to **4.2.0**; package peer
+ranges accept `~4.2.0`. Keep the chosen Effect and platform packages at one version.
+`effect-build-alchemy` additionally peers on `alchemy` `^2.0.0-beta.88`; core and all ten pure
+bindings have zero Alchemy dependency.
 
 Node 22.19 or newer can run the library with `NodeServices.layer`. The source examples and
 native kernel tests use Node 24.14.1. Bun 1.3.14 runs repository tooling. Bun and Deno
@@ -25,6 +27,9 @@ supports. Cross-compilation does not establish that the result was run on its ta
 | Syft     | Syft and source context appropriate to the requested inventory                                      |
 | Apple    | codesign, Xcode's notarytool/stapler through xcrun, and caller-selected signing credentials         |
 | Windows  | Windows SDK SignTool and caller-selected certificate or signing library                             |
+| Git      | Git CLI (`git`)                                                                                     |
+| Npm      | npm CLI (`npm`)                                                                                     |
+| Alchemy  | `alchemy` peer (`^2.0.0-beta.88`); native tools resolve lazily only for resources you reconcile     |
 
 Bun's construction probe warns outside 1.3.x/1.4.x. Node SEA's probe warns outside 26.7.x.
 These ranges describe probe policy; they do not gate construction or guarantee all native

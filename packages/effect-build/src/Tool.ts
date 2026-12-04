@@ -21,13 +21,7 @@ import type { ByteSize, PlatformError, Redacted, Scope } from "effect";
 import { dual, identity } from "effect/Function";
 import { ChildProcess, ChildProcessSpawner, CommandLine } from "effect/process";
 import { describeIssue } from "./internal/Output.js";
-import {
-  collectRedacted,
-  commandOutputFds,
-  resolveByteBound,
-  resolveDuration,
-  sanitize,
-} from "./internal/Process.js";
+import { collectRedacted, commandOutputFds, resolveByteBound, resolveDuration, sanitize } from "./internal/Process.js";
 import { createStderrCollector, tapStdoutLines } from "./internal/Stderr.js";
 import type { StderrCollector } from "./internal/Stderr.js";
 

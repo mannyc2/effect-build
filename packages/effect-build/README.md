@@ -1,6 +1,6 @@
 # effect-build
 
-The portable kernel for typed native tool bindings. Version 0.9.0 uses Effect 4.0.0.
+The portable kernel for typed native tool bindings. Version 0.10.0 uses Effect 4.2.0.
 
 Import the six module namespaces from `effect-build`, or import their individual subpaths.
 The application supplies an Effect platform layer.
@@ -59,10 +59,11 @@ the native `PlatformError` type, with command-bearing fields sanitized. stdout, 
 
 ## Errors
 
-`ToolError { tool, reason }` has exactly five tagged error reasons: `NotFound`, `Process`,
-`Exit`, `Output`, and `Limit`. Errors have readable messages; `Exit` keeps only a bounded
-stderr tail. Tool errors carry no argv, environment, or stdout. Output decoding failures
-retain a fixed safe schema error rather than input-bearing schema issues.
+`ToolError { tool, reason }` has six tagged error reasons: `NotFound`, `Process`,
+`Exit`, `TimedOut`, `Output`, and `Limit`. Errors have readable messages and Effect `ErrorReporter`
+metadata; `Exit` and `TimedOut` keep only a bounded redacted stderr tail. Tool errors carry no
+argv, environment, or stdout. Output decoding failures retain a fixed safe schema error rather than
+input-bearing schema issues.
 
 Caller sink and event errors remain in the error channel, and foreign defects remain defects.
 PATH configuration can raise `ConfigError`. See the [error reference](../../docs/errors.md).

@@ -22,15 +22,21 @@
       },
       "./Tool": {
         "runtime": [
+          "Defaults",
           "Exit",
           "Limit",
           "NotFound",
           "Output",
           "Process",
+          "TimedOut",
           "ToolError",
+          "ToolErrorReason",
+          "display",
           "make"
         ],
         "declarations": [
+          "CallHooks",
+          "Defaults",
           "Exit",
           "Limit",
           "NotFound",
@@ -38,9 +44,12 @@
           "Output",
           "Process",
           "RunOptions",
+          "TimedOut",
           "Tool",
           "ToolError",
-          "VersionCheck",
+          "ToolErrorReason",
+          "VersionProbe",
+          "display",
           "make"
         ]
       },
@@ -49,6 +58,7 @@
           "AtomicError",
           "context",
           "directory",
+          "exclusiveDirectory",
           "file"
         ],
         "declarations": [
@@ -56,6 +66,7 @@
           "Check",
           "context",
           "directory",
+          "exclusiveDirectory",
           "file"
         ]
       },
@@ -74,15 +85,31 @@
           "DigestError",
           "Mismatch",
           "Read",
+          "Sha256Hex",
+          "Sha512Hex",
+          "SriIntegrity",
+          "file",
           "sha256",
-          "verifySha256"
+          "sha512",
+          "sriSha512",
+          "verifySha256",
+          "verifySha512",
+          "verifySriSha512"
         ],
         "declarations": [
           "DigestError",
           "Mismatch",
           "Read",
+          "Sha256Hex",
+          "Sha512Hex",
+          "SriIntegrity",
+          "file",
           "sha256",
-          "verifySha256"
+          "sha512",
+          "sriSha512",
+          "verifySha256",
+          "verifySha512",
+          "verifySriSha512"
         ]
       },
       "./Environment": {
@@ -101,12 +128,14 @@
           "Collision",
           "InvalidPath",
           "LayoutError",
+          "PortablePath",
           "validatePortable"
         ],
         "declarations": [
           "Collision",
           "InvalidPath",
           "LayoutError",
+          "PortablePath",
           "validatePortable"
         ]
       },
@@ -116,6 +145,203 @@
         ],
         "declarations": [
           "ToolTest"
+        ]
+      }
+    },
+    "effect-build-alchemy": {
+      ".": {
+        "runtime": [
+          "BunBinary",
+          "BunBinaryProvider",
+          "BunBundle",
+          "BunBundleProvider",
+          "DenoBinary",
+          "DenoBinaryProvider",
+          "EffectBuildError",
+          "MacOSSigned",
+          "MacOSSignedProvider",
+          "NfpmPackage",
+          "NfpmPackageProvider",
+          "NodeSeaBinary",
+          "NodeSeaBinaryProvider",
+          "Providers",
+          "PythonDistributions",
+          "PythonDistributionsProvider",
+          "SbomDocument",
+          "SbomDocumentProvider",
+          "WindowsSigned",
+          "WindowsSignedProvider",
+          "declarable",
+          "providers",
+          "toProviderError"
+        ],
+        "declarations": [
+          "AppleProviderOptions",
+          "BuildArtifactAttrs",
+          "BuildDirectoryAttrs",
+          "BuildDirectoryFile",
+          "BunBinary",
+          "BunBinaryAttrs",
+          "BunBinaryProps",
+          "BunBinaryProvider",
+          "BunBundle",
+          "BunBundleProps",
+          "BunBundleProvider",
+          "DenoBinary",
+          "DenoBinaryAttrs",
+          "DenoBinaryProps",
+          "DenoBinaryProvider",
+          "EffectBuildError",
+          "MacOSNotarizeOptions",
+          "MacOSSigned",
+          "MacOSSignedAttrs",
+          "MacOSSignedProps",
+          "MacOSSignedProvider",
+          "NfpmPackage",
+          "NfpmPackageAttrs",
+          "NfpmPackageProps",
+          "NfpmPackageProvider",
+          "NodeSeaBinary",
+          "NodeSeaBinaryProps",
+          "NodeSeaBinaryProvider",
+          "Providers",
+          "ProvidersOptions",
+          "PythonDistributions",
+          "PythonDistributionsProps",
+          "PythonDistributionsProvider",
+          "SbomDocument",
+          "SbomDocumentAttrs",
+          "SbomDocumentProps",
+          "SbomDocumentProvider",
+          "WindowsSigned",
+          "WindowsSignedProps",
+          "WindowsSignedProvider",
+          "declarable",
+          "providers",
+          "toProviderError"
+        ]
+      },
+      "./Providers": {
+        "runtime": [
+          "Providers",
+          "declarable",
+          "providers"
+        ],
+        "declarations": [
+          "Providers",
+          "ProvidersOptions",
+          "declarable",
+          "providers"
+        ]
+      },
+      "./Errors": {
+        "runtime": [
+          "EffectBuildError",
+          "toProviderError"
+        ],
+        "declarations": [
+          "EffectBuildError",
+          "toProviderError"
+        ]
+      },
+      "./Bun": {
+        "runtime": [
+          "BunBinary",
+          "BunBinaryProvider",
+          "BunBundle",
+          "BunBundleProvider"
+        ],
+        "declarations": [
+          "BunBinary",
+          "BunBinaryAttrs",
+          "BunBinaryProps",
+          "BunBinaryProvider",
+          "BunBundle",
+          "BunBundleProps",
+          "BunBundleProvider"
+        ]
+      },
+      "./Deno": {
+        "runtime": [
+          "DenoBinary",
+          "DenoBinaryProvider"
+        ],
+        "declarations": [
+          "DenoBinary",
+          "DenoBinaryAttrs",
+          "DenoBinaryProps",
+          "DenoBinaryProvider"
+        ]
+      },
+      "./NodeSea": {
+        "runtime": [
+          "NodeSeaBinary",
+          "NodeSeaBinaryProvider"
+        ],
+        "declarations": [
+          "NodeSeaBinary",
+          "NodeSeaBinaryProps",
+          "NodeSeaBinaryProvider"
+        ]
+      },
+      "./Python": {
+        "runtime": [
+          "PythonDistributions",
+          "PythonDistributionsProvider"
+        ],
+        "declarations": [
+          "PythonDistributions",
+          "PythonDistributionsProps",
+          "PythonDistributionsProvider"
+        ]
+      },
+      "./Nfpm": {
+        "runtime": [
+          "NfpmPackage",
+          "NfpmPackageProvider"
+        ],
+        "declarations": [
+          "NfpmPackage",
+          "NfpmPackageAttrs",
+          "NfpmPackageProps",
+          "NfpmPackageProvider"
+        ]
+      },
+      "./Sbom": {
+        "runtime": [
+          "SbomDocument",
+          "SbomDocumentProvider"
+        ],
+        "declarations": [
+          "SbomDocument",
+          "SbomDocumentAttrs",
+          "SbomDocumentProps",
+          "SbomDocumentProvider"
+        ]
+      },
+      "./Apple": {
+        "runtime": [
+          "MacOSSigned",
+          "MacOSSignedProvider"
+        ],
+        "declarations": [
+          "AppleProviderOptions",
+          "MacOSNotarizeOptions",
+          "MacOSSigned",
+          "MacOSSignedAttrs",
+          "MacOSSignedProps",
+          "MacOSSignedProvider"
+        ]
+      },
+      "./Windows": {
+        "runtime": [
+          "WindowsSigned",
+          "WindowsSignedProvider"
+        ],
+        "declarations": [
+          "WindowsSigned",
+          "WindowsSignedProps",
+          "WindowsSignedProvider"
         ]
       }
     },
@@ -176,26 +402,32 @@
         "runtime": [
           "BuildInput",
           "Bun",
-          "CompileInput"
+          "CompileInput",
+          "PackedArchive"
         ],
         "declarations": [
           "BuildInput",
           "Bun",
           "CompileInput",
-          "Options"
+          "Options",
+          "PackInput",
+          "PackedArchive"
         ]
       },
       "./Bun": {
         "runtime": [
           "BuildInput",
           "Bun",
-          "CompileInput"
+          "CompileInput",
+          "PackedArchive"
         ],
         "declarations": [
           "BuildInput",
           "Bun",
           "CompileInput",
-          "Options"
+          "Options",
+          "PackInput",
+          "PackedArchive"
         ]
       }
     },
@@ -222,6 +454,46 @@
           "Deno",
           "Options",
           "Target"
+        ]
+      }
+    },
+    "effect-build-git": {
+      ".": {
+        "runtime": [
+          "CommitSha",
+          "Git",
+          "GitInspection"
+        ],
+        "declarations": [
+          "CloneInput",
+          "CommitInput",
+          "CommitSha",
+          "FetchInput",
+          "Git",
+          "GitInspection",
+          "InspectInput",
+          "Options",
+          "PushInput",
+          "TagInput"
+        ]
+      },
+      "./Git": {
+        "runtime": [
+          "CommitSha",
+          "Git",
+          "GitInspection"
+        ],
+        "declarations": [
+          "CloneInput",
+          "CommitInput",
+          "CommitSha",
+          "FetchInput",
+          "Git",
+          "GitInspection",
+          "InspectInput",
+          "Options",
+          "PushInput",
+          "TagInput"
         ]
       }
     },
@@ -275,6 +547,48 @@
         ]
       }
     },
+    "effect-build-npm": {
+      ".": {
+        "runtime": [
+          "DistTag",
+          "Npm",
+          "NpmName",
+          "NpmPacked",
+          "NpmRegistryUrl"
+        ],
+        "declarations": [
+          "DistTag",
+          "Npm",
+          "NpmName",
+          "NpmPacked",
+          "NpmRegistryUrl",
+          "Options",
+          "PackInput",
+          "PublishInput",
+          "ViewIntegrityInput"
+        ]
+      },
+      "./Npm": {
+        "runtime": [
+          "DistTag",
+          "Npm",
+          "NpmName",
+          "NpmPacked",
+          "NpmRegistryUrl"
+        ],
+        "declarations": [
+          "DistTag",
+          "Npm",
+          "NpmName",
+          "NpmPacked",
+          "NpmRegistryUrl",
+          "Options",
+          "PackInput",
+          "PublishInput",
+          "ViewIntegrityInput"
+        ]
+      }
+    },
     "effect-build-python": {
       ".": {
         "runtime": [
@@ -283,6 +597,7 @@
         "declarations": [
           "BuildInput",
           "Options",
+          "PublishInput",
           "Python"
         ]
       },
@@ -293,6 +608,7 @@
         "declarations": [
           "BuildInput",
           "Options",
+          "PublishInput",
           "Python"
         ]
       }
@@ -351,8 +667,8 @@
     }
   },
   "symbols": {
-    "named": 78,
+    "named": 158,
     "namespaces": 7,
-    "total": 85
+    "total": 165
   }
 }

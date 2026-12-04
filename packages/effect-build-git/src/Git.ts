@@ -87,8 +87,7 @@ export interface Options {
   readonly extendEnv?: boolean | undefined;
 }
 
-const nonEmptyLines = (text: string): Array<string> =>
-  text.trim().split(/\r?\n/u).filter((line) => line !== "");
+const nonEmptyLines = (text: string): Array<string> => text.trim().split(/\r?\n/u).filter((line) => line !== "");
 
 export class Git extends Context.Service<Git>()("effect-build-git/Git", {
   make: Effect.fn("Git.make")(function*(options: Options = {}) {

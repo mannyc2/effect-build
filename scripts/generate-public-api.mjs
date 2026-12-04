@@ -51,7 +51,14 @@ for (const { name, directory, manifest } of packages) {
   const siblings = Object.keys(manifest.dependencies ?? {}).filter((dependency) =>
     dependency.startsWith("effect-build-")
   );
-  assert.deepEqual(siblings, [], `${name} depends on a sibling binding`);
+  if (name === "effect-build-alchemy") {
+    assert.ok(manifest.peerDependencies?.alchemy, `${name} needs an Alchemy peer`);
+    assert.ok(siblings.length > 0, `${name} should compose sibling bindings`);
+  } else {
+    assert.deepEqual(siblings, [], `${name} depends on a sibling binding`);
+    assert.equal(manifest.dependencies?.alchemy, undefined, `${name} must not depend on Alchemy`);
+    assert.equal(manifest.peerDependencies?.alchemy, undefined, `${name} must not peer on Alchemy`);
+  }
   if (name !== "effect-build") assert.ok(manifest.dependencies?.["effect-build"], `${name} needs core`);
   const entrypoints = {};
   for (const [subpath, entry] of Object.entries(manifest.exports)) {

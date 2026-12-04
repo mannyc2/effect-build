@@ -195,7 +195,12 @@ it.effect("Bun.pack invokes bun pm pack, verifies output path, and computes stre
     );
     const packed = yield* bun.pack(
       { directory: pkgDir, outdir },
-      { onStderrLine: (line) => Effect.sync(() => { lines.push(line); }) },
+      {
+        onStderrLine: (line) =>
+          Effect.sync(() => {
+            lines.push(line);
+          }),
+      },
     );
     assert.strictEqual(packed.name, "@scope/demo");
     assert.strictEqual(SemVer.format(packed.version), "1.2.3-rc.1");

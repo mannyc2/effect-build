@@ -728,7 +728,10 @@ describe("Effect 4.2 tool hooks, timeouts, defaults, and reporting", () => {
             Stream.never,
           ),
           exitCode: Effect.never,
-          kill: (options) => Effect.sync(() => { kills.push(options); }),
+          kill: (options) =>
+            Effect.sync(() => {
+              kills.push(options);
+            }),
         });
         const tool = yield* makeFake(handle);
         const secretCommand = ChildProcess.make("fixture", ["--token", Redacted.make("TOKEN-123")]);
@@ -771,8 +774,14 @@ describe("Effect 4.2 tool hooks, timeouts, defaults, and reporting", () => {
         ChildProcess.make("fixture", ["--key", secret], { env: { TOKEN: envSecret } }),
         tool.text({ maxBytes: "1 KiB" }),
         {
-          onStdoutLine: (line) => Effect.sync(() => { stdoutLines.push(line); }),
-          onStderrLine: (line) => Effect.sync(() => { stderrLines.push(line); }),
+          onStdoutLine: (line) =>
+            Effect.sync(() => {
+              stdoutLines.push(line);
+            }),
+          onStderrLine: (line) =>
+            Effect.sync(() => {
+              stderrLines.push(line);
+            }),
         },
       );
       assert.strictEqual(output, "step 1 TOP-SECRET ok\r\nstep 2 done");

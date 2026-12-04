@@ -174,8 +174,11 @@ export const exclusiveDirectory: {
     return yield* Effect.acquireUseRelease(
       Effect.gen(function*() {
         yield* fs.makeDirectory(final).pipe(
-          Effect.catchReason("PlatformError", "AlreadyExists", (_reason, cause) =>
-            AtomicError.make({ destination: final, step: "reserve", reason: "Occupied", cause })),
+          Effect.catchReason(
+            "PlatformError",
+            "AlreadyExists",
+            (_reason, cause) => AtomicError.make({ destination: final, step: "reserve", reason: "Occupied", cause }),
+          ),
           Effect.mapError((error) => error._tag === "AtomicError" ? error : ioFailure("reserve")(error)),
         );
         return yield* fs.stat(final).pipe(Effect.mapError(ioFailure("reserve")));
@@ -188,8 +191,11 @@ export const exclusiveDirectory: {
           Effect.fnUntraced(function*(staging) {
             const value = yield* produce(staging);
             const current = yield* fs.stat(final).pipe(
-              Effect.catchReason("PlatformError", "NotFound", (_reason, cause) =>
-                AtomicError.make({ destination: final, step: "commit", reason: "Occupied", cause })),
+              Effect.catchReason(
+                "PlatformError",
+                "NotFound",
+                (_reason, cause) => AtomicError.make({ destination: final, step: "commit", reason: "Occupied", cause }),
+              ),
               Effect.mapError((error) => error._tag === "AtomicError" ? error : ioFailure("commit")(error)),
             );
             const existing = yield* fs.readDirectory(final).pipe(Effect.mapError(ioFailure("commit")));
@@ -202,13 +208,16 @@ export const exclusiveDirectory: {
               });
             }
             yield* fs.rename(staging, final).pipe(
-              Effect.catchReason("PlatformError", "AlreadyExists", (_reason, cause) =>
-                AtomicError.make({ destination: final, step: "commit", reason: "Occupied", cause })),
+              Effect.catchReason(
+                "PlatformError",
+                "AlreadyExists",
+                (_reason, cause) => AtomicError.make({ destination: final, step: "commit", reason: "Occupied", cause }),
+              ),
               Effect.catchIf(
                 (error) =>
-                  error._tag === "PlatformError" &&
-                  Predicate.hasProperty(error.cause, "code") &&
-                  (error.cause.code === "ENOTEMPTY" || error.cause.code === "EEXIST"),
+                  error._tag === "PlatformError"
+                  && Predicate.hasProperty(error.cause, "code")
+                  && (error.cause.code === "ENOTEMPTY" || error.cause.code === "EEXIST"),
                 (cause) => AtomicError.make({ destination: final, step: "commit", reason: "Occupied", cause }),
               ),
               Effect.mapError((error) => error._tag === "AtomicError" ? error : ioFailure("commit")(error)),

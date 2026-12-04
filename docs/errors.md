@@ -13,6 +13,7 @@ and each reason is a real tagged error class with a readable message.
 | `NotFound` | `executable`                           | The PATH walk found no runnable candidate         |
 | `Process`  | `detail`, sanitized `cause`            | Native spawn, read, or exit observation failed    |
 | `Exit`     | `code`, `stderr`                       | The numeric exit code was outside `exitCodes`     |
+| `TimedOut` | `timeout`, `stderr`                    | The command exceeded its configured timeout       |
 | `Output`   | `detail`                               | Output did not decode through the selected schema |
 | `Limit`    | `unit: "output" \| "line"`, `maxBytes` | Bounded text or a line exceeded its byte limit    |
 

@@ -1,0 +1,40 @@
+{
+  "extends": "../../tsconfig.build.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "tsBuildInfoFile": "../../node_modules/.cache/effect-build-alchemy.tsbuildinfo"
+  },
+  "include": [
+    "src/**/*.ts"
+  ],
+  "references": [
+    {
+      "path": "../effect-build"
+    },
+    {
+      "path": "../effect-build-apple"
+    },
+    {
+      "path": "../effect-build-bun"
+    },
+    {
+      "path": "../effect-build-deno"
+    },
+    {
+      "path": "../effect-build-nfpm"
+    },
+    {
+      "path": "../effect-build-node-sea"
+    },
+    {
+      "path": "../effect-build-python"
+    },
+    {
+      "path": "../effect-build-sbom"
+    },
+    {
+      "path": "../effect-build-windows"
+    }
+  ]
+}
